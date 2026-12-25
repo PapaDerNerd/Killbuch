@@ -1,12 +1,12 @@
-# Killbook (Killbuch)
+# Slaybook (Killbuch)
 
 *Deutsche Beschreibung weiter unten.*
 
 **How many of Azeroth's enemies have you actually killed?**
 
-Killbook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon and raid. Every enemy you kill gets a check mark, the date of your first kill and a running count. Everything you are still missing stays greyed out until you hunt it down.
+Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon and raid. Every enemy you kill gets a check mark, the date of your first kill and a running count. Everything you are still missing stays greyed out until you hunt it down.
 
-![Killbook in Dun Morogh](screenshots/en_dun_morogh.png)
+![Slaybook in Dun Morogh](screenshots/en_dun_morogh.png)
 
 ## Features
 
@@ -16,7 +16,7 @@ Killbook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Event enemies** such as the Abominable Greench or Omen have their own section, so every zone can be completed at any time
 - **Pet kills count:** hunter pets, warlock demons, mage elementals and other helpers
 - **Character or account:** switch the view with one click
-- **"New in your Killbook" alert** with sound on every first kill
+- **"New in your Slaybook" alert** with sound on every first kill
 - **Unit tooltip** shows your kill count or "not in your book yet!"
 - **TomTom waypoints:** click an enemy to set one, dungeons lead to the entrance, right-click removes it
 - **Minimap button** with your current zone progress, can be hidden
@@ -27,16 +27,16 @@ Killbook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 
 ## Requirements
 
-- **Questie or QuestieDB** for the enemy list. Without it, Killbook only lists enemies you meet yourself.
+- **Questie or QuestieDB** for the enemy list. Without it, Slaybook only lists enemies you meet yourself.
 - **TomTom** (optional) for waypoints
 
 ## Commands
 
-- `/killbook` (or `/killbuch`): open the book
-- `/killbook help`: built-in help
-- `/killbook report`: copy a ready-made bug report link
-- `/killbook minimap`: hide or show the minimap button
-- `/killbook status`: version and kill detection info
+- `/slaybook` (or `/killbuch`): open the book
+- `/slaybook help`: built-in help
+- `/slaybook report`: copy a ready-made bug report link
+- `/slaybook minimap`: hide or show the minimap button
+- `/slaybook status`: version and kill detection info
 
 ## Good to know
 

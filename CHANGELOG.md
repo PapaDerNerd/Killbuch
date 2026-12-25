@@ -1,5 +1,9 @@
 # Killbuch
 
+## 0.6.1
+- Neuer englischer Name: "Slaybook" statt "Killbook", weil es auf CurseForge schon ein PvP-Addon namens Killbook gibt. Auf Deutsch bleibt es "Killbuch"
+- Befehl `/slaybook` ersetzt `/killbook`, `/killbuch` geht weiter
+
 ## 0.6.0
 - Neuer Knopf "Fehler melden" in der Hilfe (oder `/killbuch melden`): fertiger Link zum Kopieren, der die Meldung auf GitHub schon ausfüllt
 

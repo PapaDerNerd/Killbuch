@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 
 local L = {
-    TITLE = "Killbook",
+    TITLE = "Slaybook",
     REPORT_BUTTON = "Report a bug", REPORT_TITLE = "Report a bug or suggest something",
     REPORT_STEPS = "1. Press Ctrl+C to copy the link.\n2. Paste it into your browser with Ctrl+V.\n3. Describe what happened and submit it on GitHub (account required).",
     REPORT_PRIVACY = "The link contains addon and game version, language, class, zone and kill detection numbers. No character or realm name.",
@@ -12,13 +12,13 @@ local L = {
     RIGHTCLICK_WAYPOINT = "Right-click: remove waypoint", WAYPOINT_REMOVED = "Waypoint removed.",
     HELP = {
         { "The book", "Pick a zone, dungeon or event on the left to see its enemies on the right. A green check mark means you have killed that enemy, together with the date of your first kill and your kill count. Greyed out enemies are still missing.\n\nThe bar at the bottom shows your progress. The book opens in the zone you are in." },
-        { "Setting waypoints", "1. Install and enable the TomTom addon.\n2. Click an enemy in the list on the right.\n3. TomTom now shows you the way.\n\nIf you are in the same zone, the waypoint goes to the closest known spot, otherwise to one of the known spots. For dungeon enemies it leads to the entrance. Rare enemies may not be there right now.\n\nThe next click replaces the old waypoint. Right-click any enemy to remove it. If no location is known, Killbook tells you in chat." },
+        { "Setting waypoints", "1. Install and enable the TomTom addon.\n2. Click an enemy in the list on the right.\n3. TomTom now shows you the way.\n\nIf you are in the same zone, the waypoint goes to the closest known spot, otherwise to one of the known spots. For dungeon enemies it leads to the entrance. Rare enemies may not be there right now.\n\nThe next click replaces the old waypoint. Right-click any enemy to remove it. If no location is known, Slaybook tells you in chat." },
         { "Searching, filtering, sorting", "Search: type part of a name. Select \"All enemies\" on the left to search every zone.\n\nAll / Missing / Done: shows only what you want to see.\n\nType: every click switches between All, Elite, Rare, Boss and Event.\n\nSorting: click Enemy, Level, First kill or Count. Click again to reverse the order." },
         { "Character or account", "The button at the top right switches between the kills of this character and the kills of all your characters. Both are always recorded." },
         { "What counts as a kill?", "Your own killing blows, kills by your pets and helpers (hunter pets, demons, elementals, totems) and kills by your group.\n\nEnemies tagged by other players and critters do not count. Kills from before you installed the addon cannot be read.\n\nTip: keep enemy nameplates on, so kills by helpers are detected reliably. In dungeons and raids, WoW Forever can hide which enemy died, so kills there may not be counted." },
         { "New enemies and events", "Enemies missing from the list are added as soon as you see them. That is why totals can grow.\n\nEvent enemies have their own section at the bottom of the zone list and do not count towards their zone." },
         { "Minimap button", "Left-click opens the book, right-click switches between character and account. Drag it to move it around the minimap." },
-        { "Commands", "/killbook - open or close the book\n/killbook help - this help\n/killbook report - report a bug\n/killbook minimap - hide or show the minimap button\n/killbook status - version and kill detection info" },
+        { "Commands", "/slaybook - open or close the book\n/slaybook help - this help\n/slaybook report - report a bug\n/slaybook minimap - hide or show the minimap button\n/slaybook status - version and kill detection info" },
         { "Something is wrong?", "The list is almost empty: install and enable Questie or QuestieDB, that is where the enemies come from.\n\nA kill was not counted: use the \"Report a bug\" button below." },
     },
     RANK_ELITE = "Elite", RANK_RARE_ELITE = "Rare Elite", RANK_BOSS = "Boss", RANK_RARE = "Rare",
@@ -39,24 +39,24 @@ local L = {
     -- Tooltips
     LEVEL = "Level %s", FIRST_KILL = "First kill", LAST_KILL = "Last kill", KILLED = "Killed",
     CLICK_WAYPOINT = "Click: set TomTom waypoint",
-    UNIT_KILLED = "Killbook: killed %d×", UNIT_MISSING = "Killbook: not in your book yet!",
+    UNIT_KILLED = "Slaybook: killed %d×", UNIT_MISSING = "Slaybook: not in your book yet!",
     MM_PROGRESS_CHAR = "All enemies (Character)", MM_PROGRESS_ACCOUNT = "All enemies (Account)",
     MM_LEFT = "Left-click: open", MM_RIGHT = "Right-click: switch Character/Account",
     MM_DRAG = "Drag: move",
 
     -- Meldungen
-    TOAST_NEW = "New in your Killbook: %s", TOAST_COMPLETE = "Zone complete: %s",
+    TOAST_NEW = "New in your Slaybook: %s", TOAST_COMPLETE = "Zone complete: %s",
     CHAT_NEW = "New in your book: |cffffffff%s|r (%s %d/%d)",
-    CHAT_READY = "%d enemies loaded. Open with /killbook",
+    CHAT_READY = "%d enemies loaded. Open with /slaybook",
     NEED_TOMTOM = "You need TomTom for waypoints.",
     NO_SPAWN = "No known location for %s.",
     WAYPOINT = "Waypoint: %s, %s %.1f / %.1f", ENTRANCE = "%s (entrance)",
-    MM_HIDDEN = "Minimap button hidden. Bring it back with /killbook minimap",
+    MM_HIDDEN = "Minimap button hidden. Bring it back with /slaybook minimap",
     MM_SHOWN = "Minimap button shown.",
-    NO_QUESTIEDB = "QuestieDB is not active. Without it, Killbook only lists enemies you meet yourself.",
+    NO_QUESTIEDB = "QuestieDB is not active. Without it, Slaybook only lists enemies you meet yourself.",
     LOAD_ERROR = "Could not load the enemy list: %s",
 
-    -- /killbook status
+    -- /slaybook status
     STATUS = "Version %s, %d enemies listed, %s", STATUS_READY = "fully loaded", STATUS_LOADING = "still loading",
     STATUS_KILLS = "Kills detected: %d by kill event, %d by death (pets), %d by loot, %d messages unreadable",
     STATUS_MISSING = "Not available: %s",

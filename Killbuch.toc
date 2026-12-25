@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: Killbook
+## Title: Slaybook
 ## Title-deDE: Killbuch
-## Notes: Tick off every enemy: first kill, kill count and what you are still missing. /killbook
+## Notes: Tick off every enemy: first kill, kill count and what you are still missing. /slaybook
 ## Notes-deDE: Hakt jeden Gegner ab: erster Kill, Anzahl und was dir noch fehlt. /killbuch
 ## Author: PapaDerNerd
-## Version: 0.6.0
+## Version: 0.6.1
 ## OptionalDeps: QuestieDB, TomTom
 ## SavedVariables: KillbuchDB
 ## SavedVariablesPerCharacter: KillbuchCharDB
