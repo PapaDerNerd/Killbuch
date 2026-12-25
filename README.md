@@ -6,6 +6,8 @@
 
 Killbook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon and raid. Every enemy you kill gets a check mark, the date of your first kill and a running count. Everything you are still missing stays greyed out until you hunt it down.
 
+![Killbook in Dun Morogh](screenshots/en_dun_morogh.png)
+
 ## Features
 
 - **Collection by zone:** progress for every zone, dungeon and raid, for example Durotar 8/60
@@ -20,6 +22,8 @@ Killbook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Minimap button** with your current zone progress, can be hidden
 - **Built-in help** explains everything in game
 - **English and German** interface (the German version is called "Killbuch")
+
+![Enemies of Blackfathom Deeps](screenshots/en_blackfathom_deeps.png)
 
 ## Requirements
 
@@ -62,6 +66,8 @@ GPL-3.0
 
 Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dungeons und Raids. Jeder Kill bekommt einen Haken, das Datum des ersten Kills und einen Zähler. Was dir noch fehlt, bleibt grau, bis du es erlegst.
 
+![Killbuch in Durotar mit der Meldung zum ersten Kill](screenshots/de_durotar_meldung.png)
+
 ## Funktionen
 
 - **Sammeln nach Zonen:** Fortschritt für jede Zone, jeden Dungeon und Raid, z. B. Durotar 8/60
@@ -76,6 +82,12 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - **Minimap-Knopf** mit dem Fortschritt der aktuellen Zone, ausblendbar
 - **Eingebaute Hilfe** erklärt alles direkt im Spiel
 - **Deutsche und englische** Oberfläche
+
+![Gegner in Zul'Gurub](screenshots/de_zul_gurub.png)
+
+| Meldung beim ersten Kill | Tooltip am Gegner | Minimap-Knopf |
+|---|---|---|
+| ![Meldung](screenshots/de_meldung.png) | ![Tooltip](screenshots/de_tooltip.png) | ![Minimap](screenshots/de_minimap.png) |
 
 ## Voraussetzungen
 
