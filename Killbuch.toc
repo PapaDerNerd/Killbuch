@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Killbook
+## Title-deDE: Killbuch
+## Notes: Tick off every enemy: first kill, kill count and what you are still missing. /killbook
+## Notes-deDE: Hakt jeden Gegner ab: erster Kill, Anzahl und was dir noch fehlt. /killbuch
+## Author: PapaDerNerd
+## Version: 0.6.0
+## OptionalDeps: QuestieDB, TomTom
+## SavedVariables: KillbuchDB
+## SavedVariablesPerCharacter: KillbuchCharDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: Killbuch_Toggle
+
+Locales.lua
+Data.lua
+Core.lua
+UI.lua
+Minimap.lua
