@@ -6,7 +6,7 @@
 
 Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon and raid. Every enemy you kill gets a check mark, the date of your first kill and a running count. Everything you are still missing stays greyed out until you hunt it down.
 
-![Slaybook in Dun Morogh](screenshots/en_dun_morogh.png)
+![Slaybook open in Durotar](screenshots/en_book_durotar.png)
 
 ## Features
 
@@ -15,6 +15,8 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Search and filters:** missing, done, elite, rare, boss, event
 - **Event enemies** such as the Abominable Greench or Omen have their own section, so every zone can be completed at any time
 - **Pet kills count:** hunter pets, warlock demons, mage elementals and other helpers
+- **A real book:** leather cover, parchment pages and a page that turns when you switch zones
+- **Statistics** for every day, week and month: charts, most killed enemies, zones and your record day
 - **Character or account:** switch the view with one click
 - **"New in your Slaybook" alert** with sound on every first kill
 - **Unit tooltip** shows your kill count or "not in your book yet!"
@@ -23,7 +25,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Built-in help** explains everything in game
 - **English and German** interface (the German version is called "Killbuch")
 
-![Enemies of Blackfathom Deeps](screenshots/en_blackfathom_deeps.png)
+![A page turning to Dustwallow Marsh](screenshots/en_page_turn.png)
 
 ## Requirements
 
@@ -34,6 +36,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 
 - `/slaybook` (or `/killbuch`): open the book
 - `/slaybook help`: built-in help
+- `/slaybook stats`: statistics
 - `/slaybook report`: copy a ready-made bug report link
 - `/slaybook minimap`: hide or show the minimap button
 - `/slaybook status`: version and kill detection info
@@ -66,7 +69,7 @@ GPL-3.0
 
 Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dungeons und Raids. Jeder Kill bekommt einen Haken, das Datum des ersten Kills und einen Zähler. Was dir noch fehlt, bleibt grau, bis du es erlegst.
 
-![Killbuch in Durotar mit der Meldung zum ersten Kill](screenshots/de_durotar_meldung.png)
+![Das Killbuch in Durotar](screenshots/de_buch_durotar.png)
 
 ## Funktionen
 
@@ -75,6 +78,8 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - **Suche und Filter:** offen, erledigt, Elite, Selten, Boss, Event
 - **Event-Gegner** wie der monströse Griesgram oder Omen haben einen eigenen Abschnitt, so lässt sich jede Zone jederzeit komplett machen
 - **Begleiter-Kills zählen:** Jägertiere, Dämonen, Elementare und andere Helfer
+- **Ein echtes Buch:** Ledereinband, Pergamentseiten und eine Seite, die beim Wechsel der Zone umblättert
+- **Statistik** für Tag, Woche und Monat: Diagramme, häufigste Gegner, Zonen und dein Rekordtag
 - **Charakter oder Account:** Ansicht mit einem Klick wechseln
 - **Meldung „Neu im Killbuch“** mit Sound bei jedem ersten Kill
 - **Tooltip** am Gegner zeigt deine Kills oder „noch nicht im Buch!“
@@ -83,7 +88,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - **Eingebaute Hilfe** erklärt alles direkt im Spiel
 - **Deutsche und englische** Oberfläche
 
-![Gegner in Zul'Gurub](screenshots/de_zul_gurub.png)
+![Eine Seite blättert um](screenshots/en_page_turn.png)
 
 | Meldung beim ersten Kill | Tooltip am Gegner | Minimap-Knopf |
 |---|---|---|
@@ -98,6 +103,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 
 - `/killbuch`: Buch öffnen
 - `/killbuch hilfe`: eingebaute Hilfe
+- `/killbuch statistik`: Statistik öffnen
 - `/killbuch melden`: fertigen Link für eine Fehlermeldung kopieren
 - `/killbuch minimap`: Minimap-Knopf aus- oder einblenden
 - `/killbuch status`: Version und Infos zur Kill-Erkennung

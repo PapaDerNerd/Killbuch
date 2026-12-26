@@ -1,5 +1,24 @@
 # Killbuch
 
+## 0.8.1
+- Hilfe: schlanker Scrollbalken passend zum Buch
+- Kommazahlen stehen auf Deutsch mit Komma (12,9 %)
+
+## 0.8.0
+- Neues Kapitel "Statistik" (grünes Lesezeichen oder `/killbuch statistik`): Tag, Woche und Monat
+- Kills, neue Gegner und verschiedene Gegner im Vergleich zum vorherigen Zeitraum
+- Balkendiagramm nach Stunden oder Tagen, häufigste Gegner und Zonen
+- Rekordtag, Schnitt pro Jagdtag und Jagdtage in Folge
+- Für Charakter oder Account, wie das restliche Buch
+
+## 0.7.0
+- Neues Aussehen: Das Killbuch ist jetzt ein aufgeschlagenes Buch mit Ledereinband und Pergamentseiten
+- Links das Inhaltsverzeichnis mit den Zonen, rechts das Kapitel mit den Gegnern
+- Beim Wechsel der Zone blättert die Seite um, mit Geräusch
+- Lange Kapitel haben mehrere Seiten: blättern mit den Pfeilen oder dem Mausrad
+- Lesezeichen oben für Hilfe und Charakter/Account
+- `/killbuch animation` schaltet das Umblättern aus und wieder ein
+
 ## 0.6.1
 - Neuer englischer Name: "Slaybook" statt "Killbook", weil es auf CurseForge schon ein PvP-Addon namens Killbook gibt. Auf Deutsch bleibt es "Killbuch"
 - Befehl `/slaybook` ersetzt `/killbook`, `/killbuch` geht weiter

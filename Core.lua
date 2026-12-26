@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local Data, L = ns.Data, ns.L
 
-ns.VERSION = "0.6.1"
+ns.VERSION = "0.8.1"
 ns.RANKS = { L.RANK_ELITE, L.RANK_RARE_ELITE, L.RANK_BOSS, L.RANK_RARE }
 
 local CLASSIFICATION = { elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
@@ -45,6 +45,8 @@ local function stat(key) account.stats[key] = (account.stats[key] or 0) + 1 end
 function ns.Kills()
     return account.scope == "account" and account.kills or char.kills
 end
+
+function ns.Store() return account.scope == "account" and account or char end
 
 function ns.IsAccountScope() return account.scope == "account" end
 
@@ -151,8 +153,12 @@ local function countKill(guid, source)
     local entry = Data.byId[id]
     local before = entry and ns.EntryKills(entry)
     local now = time()
-    bump(char.kills, id, now)
-    bump(account.kills, id, now)
+    for _, store in ipairs({ char, account }) do
+        local isNew
+        if entry then isNew = ns.EntryKills(entry, store.kills) == 0 else isNew = store.kills[id] == nil end
+        ns.Stats.Record(store, id, now, isNew)
+        bump(store.kills, id, now)
+    end
 
     if entry and before == 0 then
         local done, total = ns.Progress(entry.zone.entries)
@@ -314,6 +320,11 @@ SlashCmdList.KILLBUCH = function(msg)
         if Data.problem then ns.Chat(Data.problem) end
     elseif (msg or ""):lower():match("^%s*minimap") then
         ns.ToggleMinimapButton()
+    elseif (msg or ""):lower():match("^%s*stat") then
+        ns.UI.ShowStats()
+    elseif (msg or ""):lower():match("^%s*animation") then
+        account.noAnimation = not account.noAnimation or nil
+        ns.Chat(account.noAnimation and L.ANIMATION_OFF or L.ANIMATION_ON)
     elseif (msg or ""):lower():match("^%s*hilfe") or (msg or ""):lower():match("^%s*help") then
         ns.UI.ShowHelp()
     elseif (msg or ""):lower():match("^%s*melden") or (msg or ""):lower():match("^%s*report") then
@@ -357,6 +368,7 @@ local handlers = {
 
 local function prepare(db)
     db.kills = db.kills or {}
+    ns.Stats.Prepare(db)
     return db
 end
 

@@ -1,21 +1,28 @@
 -- Killbuch: Fenster und Meldungen
 local ADDON, ns = ...
-local Data, L = ns.Data, ns.L
+local Data, L, Book = ns.Data, ns.L, ns.Book
 local UI = {}
 ns.UI = UI
 
-local WIDTH, HEIGHT = 780, 540
 local ROW = 22
+local ROWS_PER_PAGE = 19
+local PAGE_INNER = 430         -- beschriebene Breite der rechten Seite
 local GOLD = { 0.88, 0.67, 0.25 }
+local INK = { 0.17, 0.09, 0.03 }
+local RED = { 0.52, 0.10, 0.05 }
+local GREEN = { 0.10, 0.36, 0.08 }
 
-local window, zoneList, mobList, summary, bar, barText, scopeButton, typeButton, stateButtons
-local help, helpButton
+local window, zoneList, summary, scopeButton, typeButton, stateButtons
+local right, chapter, progress, bar, pageText, previousButton, nextButton
+local help, helpButton, stats, statsButton
+local rows, headers = {}, {}
+local mobs = {}                -- gefilterte Gegner des Kapitels
+local page = 1
 local selected = 0             -- 0 = alle Zonen
 local filterState = "alle"     -- alle / offen / erledigt
 local filterType = 0           -- 0 alle, 1 Elite, 2 Selten, 3 Boss, 4 Event
 local search = ""
 local sortKey, sortDown = "level", false
-local headers = {}
 
 local TYPES = { [0] = L.TYPE_ALL, L.RANK_ELITE, L.RANK_RARE, L.RANK_BOSS, L.TYPE_EVENT }
 local TYPE_EVENT = 4
@@ -47,38 +54,119 @@ local function button(parent, width, label, onClick)
     return b
 end
 
--- Liste, die nur die sichtbaren Zeilen zeichnet
-local function createList(parent, width, height, setupRow, updateRow)
-    local list = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    list:SetSize(width, height)
-    backdrop(list, 0.04, 0.03, 0.02, 0.9)
-    list.items, list.rows = {}, {}
-    local visible = math.floor((height - 10) / ROW)
+-- Schrift wie mit Tinte: dunkel und ohne Schatten
+local function ink(fs, color, alpha)
+    fs:SetShadowOffset(0, 0)
+    fs:SetTextColor(color[1], color[2], color[3], alpha or 1)
+    return fs
+end
 
-    local slider = CreateFrame("Slider", nil, list)
+local function line(parent, alpha)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetColorTexture(INK[1], INK[2], INK[3], alpha)
+    t:SetHeight(1)
+    return t
+end
+
+-- Anklickbarer Text auf dem Papier, aktiv = rot und unterstrichen
+local function link(parent, width, onClick, justify)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 20)
+    b.label = ink(text(b, "GameFontHighlight", justify or "CENTER"), INK)
+    b.label:SetAllPoints()
+    b.underline = line(b, 0.7)
+    b.underline:SetPoint("BOTTOMLEFT", 6, 1)
+    b.underline:SetPoint("BOTTOMRIGHT", -6, 1)
+    b.underline:Hide()
+    function b:SetCaption(caption)
+        self.caption = caption
+        self.label:SetText(caption)
+    end
+    function b:SetActive(active)
+        self.active = active
+        self.underline:SetShown(active)
+        ink(self.label, active and RED or INK)
+    end
+    b:SetScript("OnEnter", function(self) ink(self.label, RED) end)
+    b:SetScript("OnLeave", function(self) ink(self.label, self.active and RED or INK) end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function createArrow(parent, direction, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(30, 30)
+    local path = "Interface\\Buttons\\UI-SpellbookIcon-" .. (direction > 0 and "Next" or "Prev") .. "Page-"
+    b:SetNormalTexture(path .. "Up")
+    b:SetPushedTexture(path .. "Down")
+    b:SetDisabledTexture(path .. "Disabled")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- Lesezeichen, das oben aus dem Buch schaut
+local function ribbon(width, r, g, b, onClick)
+    local f = CreateFrame("Button", nil, window)
+    f:SetSize(width, 26)
+    local cloth = f:CreateTexture(nil, "BACKGROUND")
+    cloth:SetAllPoints()
+    cloth:SetColorTexture(r, g, b, 1)
+    local seam = f:CreateTexture(nil, "BORDER")
+    seam:SetPoint("TOPLEFT")
+    seam:SetPoint("TOPRIGHT")
+    seam:SetHeight(2)
+    seam:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+    local hover = f:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.12)
+    local label = text(f, "GameFontHighlightSmall", "CENTER")
+    label:SetAllPoints()
+    function f:SetCaption(caption)
+        self.caption = caption
+        label:SetText(caption)
+    end
+    f:SetScript("OnClick", onClick)
+    return f
+end
+
+-- Schlanker Scrollbalken in Tintenfarbe
+local function createSlider(parent)
+    local slider = CreateFrame("Slider", nil, parent)
     slider:SetOrientation("VERTICAL")
-    slider:SetPoint("TOPRIGHT", -5, -6)
-    slider:SetPoint("BOTTOMRIGHT", -5, 6)
     slider:SetWidth(10)
     slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
     local thumb = slider:GetThumbTexture()
-    thumb:SetSize(8, 36)
-    thumb:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.7)
+    thumb:SetSize(6, 40)
+    thumb:SetVertexColor(INK[1], INK[2], INK[3], 0.45)
     slider:SetMinMaxValues(0, 0)
     slider:SetValueStep(1)
     slider:SetObeyStepOnDrag(true)
     slider:SetValue(0)
+    return slider
+end
+
+-- Liste, die nur die sichtbaren Zeilen zeichnet
+local function createList(parent, width, height, setupRow, updateRow)
+    local list = CreateFrame("Frame", nil, parent)
+    list:SetSize(width, height)
+    list.items, list.rows = {}, {}
+    local visible = math.floor(height / ROW)
+
+    local slider = createSlider(list)
+    slider:SetPoint("TOPRIGHT")
+    slider:SetPoint("BOTTOMRIGHT")
 
     for i = 1, visible do
         local row = CreateFrame("Button", nil, list)
-        row:SetSize(width - 26, ROW)
-        row:SetPoint("TOPLEFT", 6, -5 - (i - 1) * ROW)
+        row:SetSize(width - 18, ROW)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
         row.mark = row:CreateTexture(nil, "BACKGROUND")
         row.mark:SetAllPoints()
-        row.mark:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.22)
+        row.mark:SetColorTexture(RED[1], RED[2], RED[3], 0.16)
         local hover = row:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints()
-        hover:SetColorTexture(1, 1, 1, 0.08)
+        hover:SetColorTexture(INK[1], INK[2], INK[3], 0.08)
         setupRow(row)
         list.rows[i] = row
     end
@@ -128,16 +216,41 @@ end
 local function day(stamp) return date(L.DATE, stamp) end
 
 ------------------------------------------------------------------ Zonenliste
+-- Hilfe und Statistik sind eigene Kapitel auf der rechten Seite
+local function closeChapters()
+    help:Hide()
+    stats:Hide()
+end
+
+local function openZone(id, atEnd)
+    selected = id
+    page = atEnd and math.huge or 1
+    closeChapters()
+    UI.Refresh()
+end
+
+local function zoneIndex(id)
+    for i, item in ipairs(zoneList.items) do
+        if item.id == id then return i end
+    end
+    return 0
+end
+
+-- Zone wechseln = umblättern, je nach Reihenfolge im Inhaltsverzeichnis vor oder zurück
+local function turnToZone(id, atEnd)
+    local from, to = zoneIndex(selected), zoneIndex(id)
+    if from == to and right:IsShown() then return end
+    Book.Turn(to >= from and 1 or -1, function() openZone(id, atEnd) end)
+end
+
 local function setupZoneRow(row)
-    row.name = text(row, "GameFontHighlightSmall")
+    row.name = text(row, "GameFontHighlight")
     row.name:SetPoint("LEFT", 6, 0)
-    row.name:SetWidth(138)
-    row.count = text(row, "GameFontHighlightSmall", "RIGHT")
-    row.count:SetPoint("RIGHT", -4, 0)
+    row.name:SetWidth(320)
+    row.count = text(row, "GameFontHighlight", "RIGHT")
+    row.count:SetPoint("RIGHT", -6, 0)
     row:SetScript("OnClick", function(self)
-        if not self.item or self.item.header then return end
-        selected = self.item.id
-        UI.Refresh(true)
+        if self.item and not self.item.header then turnToZone(self.item.id) end
     end)
 end
 
@@ -146,20 +259,16 @@ local function updateZoneRow(row, item)
     row:EnableMouse(not item.header)
     if item.header then
         row.name:SetText(item.header)
-        row.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        ink(row.name, RED)
         row.count:SetText("")
         return
     end
     row.name:SetText(item.name)
     row.count:SetText(item.done .. "/" .. item.total)
-    if item.total > 0 and item.done == item.total then
-        row.name:SetTextColor(0.4, 0.9, 0.4)
-        row.count:SetTextColor(0.4, 0.9, 0.4)
-    else
-        local shade = item.done > 0 and 1 or 0.6
-        row.name:SetTextColor(shade, shade, shade)
-        row.count:SetTextColor(shade, shade, shade)
-    end
+    local complete = item.total > 0 and item.done == item.total
+    local alpha = (complete or item.done > 0) and 1 or 0.62
+    ink(row.name, complete and GREEN or INK, alpha)
+    ink(row.count, complete and GREEN or INK, alpha)
 end
 
 local function buildZones()
@@ -210,26 +319,27 @@ local function showRowTooltip(row)
     GameTooltip:Show()
 end
 
+local COLUMNS = { -- x, Breite
+    name = { 22, 170 }, level = { 196, 44 }, rank = { 242, 72 }, first = { 316, 68 }, count = { 384, 44 },
+}
+
 local function setupMobRow(row)
     row.check = row:CreateTexture(nil, "ARTWORK")
     row.check:SetSize(16, 16)
-    row.check:SetPoint("LEFT", 4, 0)
+    row.check:SetPoint("LEFT", 2, 0)
     row.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-    row.name = text(row, "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 26, 0)
-    row.name:SetWidth(218)
-    row.level = text(row, "GameFontHighlightSmall")
-    row.level:SetPoint("LEFT", 250, 0)
-    row.level:SetWidth(50)
-    row.rank = text(row, "GameFontHighlightSmall")
-    row.rank:SetPoint("LEFT", 304, 0)
-    row.rank:SetWidth(72)
-    row.first = text(row, "GameFontHighlightSmall")
-    row.first:SetPoint("LEFT", 380, 0)
-    row.first:SetWidth(72)
-    row.count = text(row, "GameFontHighlightSmall", "RIGHT")
-    row.count:SetPoint("LEFT", 454, 0)
-    row.count:SetWidth(52)
+    for key, column in pairs(COLUMNS) do
+        local fs = text(row, "GameFontHighlightSmall", key == "count" and "RIGHT" or "LEFT")
+        fs:SetPoint("LEFT", column[1], 0)
+        fs:SetWidth(column[2])
+        row[key] = fs
+    end
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(INK[1], INK[2], INK[3], 0.08)
+    local rule = line(row, 0.13)
+    rule:SetPoint("BOTTOMLEFT")
+    rule:SetPoint("BOTTOMRIGHT")
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, mouse)
         if mouse == "RightButton" then
@@ -244,19 +354,14 @@ end
 
 local function updateMobRow(row, item)
     local entry, done = item.entry, item.n > 0
-    row.mark:Hide()
     row.check:SetShown(done)
     row.name:SetText(entry.name)
     row.level:SetText(levelText(entry))
     row.rank:SetText(ns.RANKS[entry.rank] or (entry.zone.event and L.TYPE_EVENT) or "")
     row.first:SetText(done and day(item.first) or "–")
     row.count:SetText(done and (item.n .. "×") or "–")
-    local shade = done and 1 or 0.45
-    row.name:SetTextColor(shade, shade, shade)
-    row.level:SetTextColor(shade, shade, shade)
-    row.first:SetTextColor(shade, shade, shade)
-    row.count:SetTextColor(shade, shade, shade)
-    if done then row.rank:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else row.rank:SetTextColor(0.5, 0.42, 0.25) end
+    local alpha = done and 1 or 0.58
+    for key in pairs(COLUMNS) do ink(row[key], key == "rank" and RED or INK, alpha) end
 end
 
 local SORT = {
@@ -293,17 +398,55 @@ local function buildMobs()
 end
 
 ------------------------------------------------------------------ Auffrischen
-function UI.Refresh(toTop)
+local function pageCount() return math.max(1, math.ceil(#mobs / ROWS_PER_PAGE)) end
+
+local function neighbourZone(step)
+    local i = zoneIndex(selected) + step
+    while zoneList.items[i] and zoneList.items[i].header do i = i + step end
+    return zoneList.items[i] and zoneList.items[i].id
+end
+
+local function drawPage()
+    local pages = pageCount()
+    page = math.max(1, math.min(page, pages))
+    for i, row in ipairs(rows) do
+        local item = mobs[(page - 1) * ROWS_PER_PAGE + i]
+        row.item = item
+        if item then updateMobRow(row, item) end
+        row:SetShown(item ~= nil)
+    end
+    pageText:SetText(L.PAGE:format(page, pages))
+    previousButton:SetEnabled(page > 1 or neighbourZone(-1) ~= nil)
+    nextButton:SetEnabled(page < pages or neighbourZone(1) ~= nil)
+end
+
+-- Eine Seite weiter. Am Ende des Kapitels geht es mit der nächsten Zone weiter.
+local function turnPage(step, stayInZone)
+    local target = page + step
+    if target >= 1 and target <= pageCount() then
+        Book.Turn(step, function() page = target; drawPage() end)
+    elseif not stayInZone then
+        local id = neighbourZone(step)
+        if id then
+            turnToZone(id, step < 0)
+            zoneList:ScrollTo(zoneIndex(id))
+        end
+    end
+end
+
+function UI.Refresh(toFirstPage)
     if not window or not window:IsShown() then return end
+    if toFirstPage then page = 1 end
     zoneList:SetItems(buildZones())
-    mobList:SetItems(buildMobs(), toTop)
+    mobs = buildMobs()
+    drawPage()
 
     local zone = Data.zones[selected]
     local done, total = ns.Progress(zone and zone.entries or Data.entries)
+    chapter:SetText(zone and zone.name or L.ALL_ENEMIES)
+    progress:SetText(L.PROGRESS:format(done, total, ns.Decimal(total > 0 and done / total * 100 or 0)))
     bar:SetMinMaxValues(0, math.max(1, total))
     bar:SetValue(done)
-    local percent = total > 0 and done / total * 100 or 0
-    barText:SetText(("%s: %d / %d (%.1f %%)"):format(zone and zone.name or L.ALL_ENEMIES, done, total, percent))
 
     local sum = 0
     for _, k in pairs(ns.Kills()) do sum = sum + k.n end
@@ -313,37 +456,45 @@ function UI.Refresh(toTop)
         summary:SetText(L.LOADING)
     end
 
-    scopeButton:SetText(ns.IsAccountScope() and L.SCOPE_ACCOUNT or L.SCOPE_CHAR)
-    typeButton:SetText(L.TYPE:format(TYPES[filterType]))
-    for key, b in pairs(stateButtons) do b:SetEnabled(key ~= filterState) end
+    ns.Stats.Refresh()
+    scopeButton:SetCaption(ns.IsAccountScope() and L.SCOPE_ACCOUNT or L.SCOPE_CHAR)
+    typeButton:SetCaption(L.TYPE:format(TYPES[filterType]))
+    typeButton:SetActive(filterType ~= 0)
+    for key, b in pairs(stateButtons) do b:SetActive(key == filterState) end
     for key, h in pairs(headers) do
-        h.label:SetText(h.title .. (key == sortKey and (sortDown and " |cffffffff-|r" or " |cffffffff+|r") or ""))
+        h.label:SetText(h.title .. (key == sortKey and (sortDown and " -" or " +") or ""))
     end
 end
 
 ------------------------------------------------------------------ Hilfe
--- Liegt über Suche und Listen, das Buch darunter bleibt, wie es war.
+-- Eigenes Kapitel auf der rechten Seite
 local function createHelp()
-    help = CreateFrame("Frame", nil, window, "BackdropTemplate")
-    help:SetPoint("TOPLEFT", 10, -44)
-    help:SetPoint("BOTTOMRIGHT", -10, 10)
-    help:SetFrameLevel(window:GetFrameLevel() + 50)
-    help:EnableMouse(true)
-    backdrop(help, 0.05, 0.04, 0.03, 1)
-    local scroll = CreateFrame("ScrollFrame", nil, help, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 16, -12)
-    scroll:SetPoint("BOTTOMRIGHT", -34, 44)
+    help = CreateFrame("Frame", nil, window)
+    help:SetPoint("TOPLEFT", Book.SPINE, -Book.PAGE_TOP)
+    help:SetSize(Book.PAGE_WIDTH, Book.PAGE_HEIGHT)
+    local title = ink(text(help, "QuestTitleFont", "CENTER"), RED)
+    title:SetPoint("TOP", 6, -20)
+    title:SetText(L.HELP_BUTTON)
+    local scroll = CreateFrame("ScrollFrame", nil, help)
+    scroll:SetPoint("TOPLEFT", 32, -52)
+    scroll:SetPoint("BOTTOMRIGHT", -40, 52)
+    local slider = createSlider(help)
+    slider:SetPoint("TOPRIGHT", -22, -52)
+    slider:SetPoint("BOTTOMRIGHT", -22, 52)
+    slider:SetScript("OnValueChanged", function(_, value) scroll:SetVerticalScroll(value) end)
+    help:EnableMouseWheel(true)
+    help:SetScript("OnMouseWheel", function(_, delta) slider:SetValue(slider:GetValue() - delta * 50) end)
     local reportButton = button(help, 160, L.REPORT_BUTTON, function() UI.ShowReport() end)
-    reportButton:SetPoint("BOTTOM", 0, 12)
-    local width = WIDTH - 20 - 16 - 34 - 10
-    local page = CreateFrame("Frame", nil, scroll)
-    page:SetSize(width, 10)
-    scroll:SetScrollChild(page)
+    reportButton:SetPoint("BOTTOM", 6, 18)
+    local width = Book.PAGE_WIDTH - 32 - 40 - 8
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(width, 10)
+    scroll:SetScrollChild(content)
 
     local lines = {}
     for _, section in ipairs(L.HELP) do
         for i, font in ipairs({ "GameFontNormal", "GameFontHighlight" }) do
-            local fs = text(page, font)
+            local fs = ink(text(content, font), i == 1 and RED or INK)
             fs:SetWordWrap(true)
             fs:SetWidth(width)
             fs:SetSpacing(2)
@@ -359,12 +510,43 @@ local function createHelp()
             line.fs:SetPoint("TOPLEFT", 0, -y)
             y = y + line.fs:GetStringHeight() + line.gap
         end
-        page:SetHeight(y)
-        scroll:SetVerticalScroll(0)
-        helpButton:SetText(L.HELP_BACK)
+        content:SetHeight(y)
+        local hidden = math.max(0, y - (Book.PAGE_HEIGHT - 104))
+        slider:SetMinMaxValues(0, hidden)
+        slider:SetShown(hidden > 0)
+        slider:SetValue(0)
+        right:Hide()
+        helpButton:SetCaption(L.HELP_BACK)
     end)
-    help:SetScript("OnHide", function() helpButton:SetText(L.HELP_BUTTON) end)
+    help:SetScript("OnHide", function()
+        right:Show()
+        helpButton:SetCaption(L.HELP_BUTTON)
+    end)
     help:Hide()
+end
+
+local function toggleChapter(chapterPage)
+    local open = not chapterPage:IsShown()
+    Book.Turn(open and 1 or -1, function()
+        closeChapters()
+        chapterPage:SetShown(open)
+    end)
+end
+
+local function createStats()
+    stats = ns.Stats.CreatePage(window, { ink = ink, text = text, line = line, link = link,
+        arrow = createArrow, INK = INK, RED = RED })
+    stats:SetScript("OnShow", function()
+        right:Hide()
+        ns.Stats.Reset()
+        ns.Stats.Refresh()
+        statsButton:SetCaption(L.HELP_BACK)
+    end)
+    stats:SetScript("OnHide", function()
+        right:Show()
+        statsButton:SetCaption(L.STATS)
+    end)
+    stats:Hide()
 end
 
 ------------------------------------------------------------------ Fehler melden
@@ -434,12 +616,13 @@ function UI.ShowReport()
 end
 
 ------------------------------------------------------------------ Fenster
-local function createHeader(key, title, x, width, justify)
-    local h = CreateFrame("Button", nil, window)
-    h:SetSize(width, 18)
-    h:SetPoint("TOPLEFT", mobList, "TOPLEFT", 6 + x, 18)
+local function createHeader(key, title)
+    local column = COLUMNS[key]
+    local h = CreateFrame("Button", nil, right)
+    h:SetSize(column[2] + (key == "first" and 6 or 0), 18)
+    h:SetPoint("TOPLEFT", column[1], -66)
     h.title = title
-    h.label = text(h, "GameFontNormalSmall", justify)
+    h.label = ink(text(h, "GameFontNormalSmall", key == "count" and "RIGHT" or "LEFT"), RED)
     h.label:SetAllPoints()
     h:SetScript("OnClick", function()
         if sortKey == key then
@@ -452,10 +635,123 @@ local function createHeader(key, title, x, width, justify)
     headers[key] = h
 end
 
+-- Linke Seite: Titel, Suche, Filter und Inhaltsverzeichnis
+local function createLeftPage()
+    local left = CreateFrame("Frame", nil, window)
+    left:SetPoint("TOPLEFT", 48, -Book.PAGE_TOP - 18)
+    left:SetSize(406, Book.PAGE_HEIGHT - 36)
+
+    local title = ink(text(left, "QuestTitleFont", "CENTER"), RED)
+    title:SetPoint("TOP", 0, -2)
+    title:SetText(L.TITLE)
+    summary = ink(text(left, "GameFontHighlightSmall", "CENTER"), INK, 0.75)
+    summary:SetPoint("TOP", 0, -28)
+
+    local edit = CreateFrame("EditBox", nil, left)
+    edit:SetFontObject("GameFontHighlight")
+    edit:SetTextColor(INK[1], INK[2], INK[3])
+    edit:SetShadowOffset(0, 0)
+    edit:SetSize(250, 22)
+    edit:SetPoint("TOPLEFT", 4, -52)
+    edit:SetAutoFocus(false)
+    local under = line(left, 0.5)
+    under:SetPoint("TOPLEFT", edit, "BOTTOMLEFT", -2, 0)
+    under:SetPoint("TOPRIGHT", edit, "BOTTOMRIGHT", 0, 0)
+    local hint = ink(text(edit, "GameFontHighlight"), INK, 0.45)
+    hint:SetPoint("LEFT", 0, 0)
+    hint:SetText(L.SEARCH)
+    edit:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+    edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    edit:SetScript("OnTextChanged", function(self)
+        local new = ns.Lower(self:GetText() or "")
+        hint:SetShown(new == "")
+        if new == search then return end
+        search = new
+        closeChapters()
+        UI.Refresh(true)
+    end)
+
+    typeButton = link(left, 140, function()
+        filterType = (filterType + 1) % 5
+        closeChapters()
+        -- In einer normalen Zone gibt es keine Event-Gegner: auf "Alle Gegner" springen
+        local zone = Data.zones[selected]
+        if filterType == TYPE_EVENT and selected ~= 0 and not (zone and zone.event) then
+            turnToZone(0)
+        else
+            UI.Refresh(true)
+        end
+    end)
+    typeButton:SetPoint("TOPRIGHT", 0, -52)
+    stateButtons = {}
+    for i, def in ipairs({ { "alle", L.STATE_ALL }, { "offen", L.STATE_OPEN }, { "erledigt", L.STATE_DONE } }) do
+        local b = link(left, 130, function()
+            filterState = def[1]
+            closeChapters()
+            UI.Refresh(true)
+        end)
+        b:SetPoint("TOPLEFT", (i - 1) * 138, -82)
+        b:SetCaption(def[2])
+        stateButtons[def[1]] = b
+    end
+    local rule = line(left, 0.35)
+    rule:SetPoint("TOPLEFT", 0, -108)
+    rule:SetPoint("TOPRIGHT", 0, -108)
+
+    zoneList = createList(left, 406, 440, setupZoneRow, updateZoneRow)
+    zoneList:SetPoint("TOPLEFT", 0, -116)
+end
+
+-- Rechte Seite: Kapitel mit den Gegnern der Zone
+local function createRightPage()
+    right = CreateFrame("Frame", nil, window)
+    right:SetPoint("TOPLEFT", Book.SPINE + 30, -Book.PAGE_TOP - 18)
+    right:SetSize(PAGE_INNER, Book.PAGE_HEIGHT - 36)
+
+    chapter = ink(text(right, "QuestTitleFont", "CENTER"), RED)
+    chapter:SetPoint("TOP", 0, -2)
+    chapter:SetWidth(PAGE_INNER)
+    progress = ink(text(right, "GameFontHighlightSmall", "CENTER"), INK, 0.8)
+    progress:SetPoint("TOP", 0, -28)
+    bar = CreateFrame("StatusBar", nil, right)
+    bar:SetPoint("TOPLEFT", 90, -46)
+    bar:SetPoint("TOPRIGHT", -90, -46)
+    bar:SetHeight(6)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(RED[1], RED[2], RED[3], 0.85)
+    local back = bar:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(INK[1], INK[2], INK[3], 0.18)
+
+    createHeader("name", L.HEAD_NAME)
+    createHeader("level", L.HEAD_LEVEL)
+    createHeader("first", L.HEAD_FIRST)
+    createHeader("count", L.HEAD_COUNT)
+    local rule = line(right, 0.45)
+    rule:SetPoint("TOPLEFT", 0, -85)
+    rule:SetPoint("TOPRIGHT", 0, -85)
+    for i = 1, ROWS_PER_PAGE do
+        local row = CreateFrame("Button", nil, right)
+        row:SetSize(PAGE_INNER, ROW)
+        row:SetPoint("TOPLEFT", 0, -88 - (i - 1) * ROW)
+        setupMobRow(row)
+        rows[i] = row
+    end
+
+    pageText = ink(text(right, "GameFontHighlightSmall", "CENTER"), INK, 0.75)
+    pageText:SetPoint("BOTTOM", 0, 6)
+    previousButton = createArrow(right, -1, function() turnPage(-1) end)
+    previousButton:SetPoint("BOTTOMLEFT", 0, -4)
+    nextButton = createArrow(right, 1, function() turnPage(1) end)
+    nextButton:SetPoint("BOTTOMRIGHT", 0, -4)
+    right:EnableMouseWheel(true)
+    right:SetScript("OnMouseWheel", function(_, delta) turnPage(delta > 0 and -1 or 1, true) end)
+end
+
 local function createWindow()
-    window = CreateFrame("Frame", "KillbuchFrame", UIParent, "BackdropTemplate")
-    window:SetSize(WIDTH, HEIGHT)
-    window:SetPoint("CENTER")
+    window = CreateFrame("Frame", "KillbuchFrame", UIParent)
+    window:SetSize(Book.WIDTH, Book.HEIGHT)
+    window:SetPoint("CENTER", 0, -10)
     window:SetFrameStrata("HIGH")
     window:SetClampedToScreen(true)
     window:SetMovable(true)
@@ -463,78 +759,26 @@ local function createWindow()
     window:RegisterForDrag("LeftButton")
     window:SetScript("OnDragStart", window.StartMoving)
     window:SetScript("OnDragStop", window.StopMovingOrSizing)
-    backdrop(window, 0.09, 0.07, 0.05, 0.97)
     tinsert(UISpecialFrames, "KillbuchFrame") -- Esc schließt
+    Book.Create(window)
 
-    local icon = window:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(28, 28)
-    icon:SetPoint("TOPLEFT", 14, -10)
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-    local title = text(window, "GameFontNormalLarge")
-    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-    title:SetText(L.TITLE)
-    summary = text(window, "GameFontDisableSmall")
-    summary:SetPoint("LEFT", title, "RIGHT", 12, -1)
-    local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -4)
-    scopeButton = button(window, 160, "", function() ns.ToggleScope() end)
-    scopeButton:SetPoint("TOPRIGHT", -40, -12)
+    scopeButton = ribbon(170, 0.42, 0.07, 0.05, function() ns.ToggleScope() end)
+    scopeButton:SetPoint("BOTTOMRIGHT", window, "TOPRIGHT", -70, -2)
+    helpButton = ribbon(90, 0.10, 0.19, 0.34, function() toggleChapter(help) end)
+    helpButton:SetPoint("RIGHT", scopeButton, "LEFT", -12, 0)
+    helpButton:SetCaption(L.HELP_BUTTON)
+    statsButton = ribbon(100, 0.10, 0.27, 0.12, function() toggleChapter(stats) end)
+    statsButton:SetPoint("RIGHT", helpButton, "LEFT", -12, 0)
+    statsButton:SetCaption(L.STATS)
 
-    helpButton = button(window, 80, L.HELP_BUTTON, function() help:SetShown(not help:IsShown()) end)
-    helpButton:SetPoint("RIGHT", scopeButton, "LEFT", -8, 0)
-
-    -- Suche und Filter
-    local edit = CreateFrame("EditBox", nil, window, "SearchBoxTemplate")
-    edit:SetSize(190, 20)
-    edit:SetPoint("TOPLEFT", 22, -48)
-    edit:SetAutoFocus(false)
-    edit:HookScript("OnTextChanged", function(self)
-        local new = ns.Lower(self:GetText() or "")
-        if new == search then return end
-        search = new
-        UI.Refresh(true)
-    end)
-    stateButtons = {}
-    local x = 232
-    for _, def in ipairs({ { "alle", L.STATE_ALL }, { "offen", L.STATE_OPEN }, { "erledigt", L.STATE_DONE } }) do
-        local b = button(window, 80, def[2], function() filterState = def[1]; UI.Refresh(true) end)
-        b:SetPoint("TOPLEFT", x, -47)
-        stateButtons[def[1]] = b
-        x = x + 84
-    end
-    typeButton = button(window, 120, "", function()
-        filterType = (filterType + 1) % 5
-        -- In einer normalen Zone gibt es keine Event-Gegner: auf "Alle Gegner" springen
-        local zone = Data.zones[selected]
-        if filterType == TYPE_EVENT and not (zone and zone.event) then selected = 0 end
-        UI.Refresh(true)
-    end)
-    typeButton:SetPoint("TOPLEFT", x + 12, -47)
-
-    -- Listen: 220 + 534 breit
-    local listHeight = HEIGHT - 98 - 44
-    zoneList = createList(window, 220, listHeight, setupZoneRow, updateZoneRow)
-    zoneList:SetPoint("TOPLEFT", 10, -98)
-    mobList = createList(window, 534, listHeight, setupMobRow, updateMobRow)
-    mobList:SetPoint("TOPLEFT", 236, -98)
-    createHeader("name", L.HEAD_NAME, 26, 218)
-    createHeader("level", L.HEAD_LEVEL, 250, 50)
-    createHeader("first", L.HEAD_FIRST, 380, 80)
-    createHeader("count", L.HEAD_COUNT, 460, 46, "RIGHT")
-
-    -- Fortschritt
-    bar = CreateFrame("StatusBar", nil, window)
-    bar:SetPoint("BOTTOMLEFT", 14, 14)
-    bar:SetPoint("BOTTOMRIGHT", -14, 14)
-    bar:SetHeight(18)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(0.25, 0.6, 0.2)
-    local back = bar:CreateTexture(nil, "BACKGROUND")
-    back:SetAllPoints()
-    back:SetColorTexture(0, 0, 0, 0.6)
-    barText = text(bar, "GameFontHighlightSmall", "CENTER")
-    barText:SetPoint("CENTER")
+    createLeftPage()
+    createRightPage()
     createHelp()
+    createStats()
+
+    local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 4, 4)
+    close:SetFrameLevel(window:GetFrameLevel() + 120)
     window:Hide()
 end
 
@@ -543,17 +787,22 @@ function UI.Toggle()
     if window:IsShown() then window:Hide() return end
     local zone = Data.CurrentZone()
     if filterType ~= TYPE_EVENT and zone and Data.zones[zone] then selected = zone end
-    help:Hide()
+    closeChapters()
     window:Show()
     UI.Refresh(true)
-    for i, item in ipairs(zoneList.items) do
-        if item.id == selected then zoneList:ScrollTo(i) break end
-    end
+    zoneList:ScrollTo(zoneIndex(selected))
 end
 
 function UI.ShowHelp()
     if not window or not window:IsShown() then UI.Toggle() end
+    stats:Hide()
     help:Show()
+end
+
+function UI.ShowStats()
+    if not window or not window:IsShown() then UI.Toggle() end
+    help:Hide()
+    stats:Show()
 end
 
 ------------------------------------------------------------------ Meldung beim ersten Kill

@@ -4,7 +4,7 @@
 ## Notes: Tick off every enemy: first kill, kill count and what you are still missing. /slaybook
 ## Notes-deDE: Hakt jeden Gegner ab: erster Kill, Anzahl und was dir noch fehlt. /killbuch
 ## Author: PapaDerNerd
-## Version: 0.6.1
+## Version: 0.8.1
 ## OptionalDeps: QuestieDB, TomTom
 ## SavedVariables: KillbuchDB
 ## SavedVariablesPerCharacter: KillbuchCharDB
@@ -14,5 +14,7 @@
 Locales.lua
 Data.lua
 Core.lua
+Book.lua
+Stats.lua
 UI.lua
 Minimap.lua
