@@ -1,5 +1,16 @@
 # Killbuch
 
+## 0.9.1
+- Deutsch: Weibliche Gegner in Dungeons zählen zum passenden Eintrag, zum Beispiel "Hexenmeisterin der Sengenden Klinge" zu "Searingblade-Hexenmeister"
+
+## 0.9.0
+- Kills in Dungeons und Raids zählen jetzt: über die Erfahrungsmeldung, über geplünderte Leichen und bei Bossen über die Meldung zum Bosskampf
+- Schnelles Plündern wird zuverlässiger erkannt
+- `/killbuch status` zeigt die Dungeon-Kills getrennt an
+
+## 0.8.2
+- "Fehler melden" zeigt jetzt auch den Link zu den Kommentaren auf CurseForge, für alle ohne GitHub-Konto
+
 ## 0.8.1
 - Hilfe: schlanker Scrollbalken passend zum Buch
 - Kommazahlen stehen auf Deutsch mit Komma (12,9 %)

@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local Data, L = ns.Data, ns.L
 
-ns.VERSION = "0.8.1"
+ns.VERSION = "0.9.1"
 ns.RANKS = { L.RANK_ELITE, L.RANK_RARE_ELITE, L.RANK_BOSS, L.RANK_RARE }
 
 local CLASSIFICATION = { elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
@@ -142,15 +142,34 @@ local function bump(kills, id, now)
     end
 end
 
-local function countKill(guid, source)
-    local id = npcID(guid)
-    if not id or counted[guid] then return end
-    counted[guid] = time()
-    if ignored[id] and not Data.byId[id] then return end
-    stat(source)
+-- In Dungeons melden bis zu vier Quellen denselben Kill, aber ohne gemeinsame Kennung.
+-- Darum führt jede Quelle ihre eigene Strichliste, und die längste gilt.
+local RUN_SECONDS = 1800
 
+local function isNewInRun(entry, source)
+    local now, key = time(), entry.ids[1]
+    local run = char.run[key]
+    if not run or now - run.t > RUN_SECONDS then
+        run = { t = now, n = 0 }
+        char.run[key] = run
+    end
+    run.t = now
+    run[source] = (run[source] or 0) + 1
+    if run[source] <= run.n then return false end
+    run.n = run[source]
+    return true
+end
+
+local function inDungeon()
+    local inside, kind = IsInInstance()
+    return inside and kind ~= "pvp" and kind ~= "arena"
+end
+
+local function record(id, source, runSource)
     learn(id)
     local entry = Data.byId[id]
+    if runSource and entry and not isNewInRun(entry, runSource) then return end
+    stat(source)
     local before = entry and ns.EntryKills(entry)
     local now = time()
     for _, store in ipairs({ char, account }) do
@@ -166,6 +185,14 @@ local function countKill(guid, source)
         ns.Chat(L.CHAT_NEW:format(entry.name, entry.zone.name, done, total))
     end
     ns.Changed()
+end
+
+local function countKill(guid, source)
+    local id = npcID(guid)
+    if not id or counted[guid] then return end
+    counted[guid] = time()
+    if ignored[id] and not Data.byId[id] then return end
+    record(id, source, inDungeon() and "guid" or nil)
 end
 
 ------------------------------------------------------------------ Begleiter-Kills
@@ -224,13 +251,150 @@ end
 
 -- Reserve, falls ein Kill-Event ausbleibt. Nur Gegner, mit denen du im Kampf warst:
 -- fremde Leichen kürschnern zählt nicht.
+local function onDungeonLoot()
+    if read(IsStealthed) then return end -- Taschendiebstahl, der Gegner lebt noch
+    for slot = 1, GetNumLootItems() do
+        -- Beim Flächenplündern kommen mehrere Leichen: guid1, Anzahl1, guid2, Anzahl2 ...
+        local sources = { pcall(GetLootSourceInfo, slot) }
+        for i = 2, sources[1] and #sources or 0, 2 do
+            if isSecret(sources[i]) then stat("BeuteGeheim") else countKill(sources[i], "DungeonBeute") end
+        end
+    end
+end
+
 local function onLoot()
+    if inDungeon() then return onDungeonLoot() end
     for slot = 1, GetNumLootItems() do
         local guid = read(GetLootSourceInfo, slot)
         if guid and engaged[guid] and not (guid == targetGUID and read(UnitIsDead, "target") == false) then
             countKill(guid, "Beute")
         end
     end
+end
+
+------------------------------------------------------------------ Dungeons und Raids
+-- Dort verbirgt Forever, wer gestorben ist. Lesbar bleiben die Erfahrungsmeldung,
+-- geplünderte Leichen und die Meldung zum Bosskampf.
+local XP_FORMATS = { "COMBATLOG_XPGAIN_FIRSTPERSON", "COMBATLOG_XPGAIN_FIRSTPERSON_GROUP",
+    "COMBATLOG_XPGAIN_FIRSTPERSON_RAID", "COMBATLOG_XPGAIN_EXHAUSTION1",
+    "COMBATLOG_XPGAIN_EXHAUSTION1_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION1_RAID",
+    "COMBATLOG_XPGAIN_EXHAUSTION2", "COMBATLOG_XPGAIN_EXHAUSTION4", "COMBATLOG_XPGAIN_EXHAUSTION5" }
+local xpPatterns
+
+local function escape(literal) return (literal:gsub("%p", "%%%0")) end
+
+-- Baut aus "%s stirbt, Ihr bekommt %d Erfahrung." ein Suchmuster für den Namen.
+-- Alles nach Name und Zahl bleibt weg, dort stehen nur noch Boni.
+local function namePattern(format)
+    local pattern, from, order, hasName, hasNumber = "^", 1, 0, false, false
+    while not (hasName and hasNumber) do
+        local start, stop, position, kind = format:find("%%(%d*)%$?[%d%.]*([sd])", from)
+        if not start then return end
+        order = order + 1
+        if position == "" or format:sub(start + 1 + #position, start + 1 + #position) ~= "$" then
+            position = order
+        end
+        pattern = pattern .. escape(format:sub(from, start - 1))
+        from = stop + 1
+        if kind == "d" then
+            hasNumber = true
+            pattern = pattern .. "[%d%.,]+"
+        elseif tonumber(position) == 1 then
+            hasName = true
+            pattern = pattern .. "(.-)"
+            if hasNumber then -- Name steht zuletzt: bis zum nächsten festen Text lesen
+                local following = format:find("%%", from)
+                local rest = format:sub(from, following and following - 1)
+                pattern = pattern .. (rest ~= "" and escape(rest) or "$")
+            end
+        else
+            pattern = pattern .. ".-"
+        end
+    end
+    return pattern
+end
+
+local function nameFromXP(message)
+    if not xpPatterns then
+        xpPatterns = {}
+        for _, key in ipairs(XP_FORMATS) do
+            local pattern = type(_G[key]) == "string" and namePattern(_G[key])
+            if pattern then xpPatterns[#xpPatterns + 1] = pattern end
+        end
+    end
+    for _, pattern in ipairs(xpPatterns) do
+        local name = message:match(pattern)
+        if name and name ~= "" then return name end
+    end
+end
+
+-- Zuerst in diesem Dungeon suchen, dann überall
+local function findExact(wanted, zone)
+    for _, list in ipairs({ zone and zone.entries or {}, Data.entries }) do
+        for _, entry in ipairs(list) do
+            if entry.search == wanted then return entry end
+        end
+    end
+end
+
+-- Auf Deutsch heißen weibliche Gegner anders, die Liste kennt nur die männliche Form:
+-- "Hexenmeisterin der Sengenden Klinge" ist dort "Searingblade-Hexenmeister".
+-- Passt der Name umgeformt nicht genau, zählt der Beruf, aber nur wenn ihn in diesem
+-- Dungeon genau ein Gegner hat.
+local function findFemale(wanted, zone)
+    for from, word, to in wanted:gmatch("()([^%s%-]+)()") do
+        local stem = #word > 5 and word:match("^(.+)in$")
+        for _, ending in ipairs(stem and { "", "e", "er" } or {}) do
+            local male = stem .. ending
+            local entry = findExact(wanted:sub(1, from - 1) .. male .. wanted:sub(to), zone)
+            if entry then return entry end
+            local found, several
+            for _, candidate in ipairs(zone and zone.entries or {}) do
+                for part in candidate.search:gmatch("[^%s%-]+") do
+                    if part == male then
+                        several = found ~= nil
+                        found = candidate
+                        break
+                    end
+                end
+                if several then break end
+            end
+            if found and not several then return found end
+        end
+    end
+end
+
+local function findByName(name)
+    local wanted = ns.Lower(name)
+    local zone = Data.zones[Data.CurrentZone() or -1]
+    return findExact(wanted, zone) or GetLocale() == "deDE" and findFemale(wanted, zone) or nil
+end
+
+local function onXP(message)
+    if not inDungeon() then return end
+    if isSecret(message) then stat("EPGeheim") return end
+    local name = nameFromXP(message)
+    if not name or not Data.ready then return end -- zum Beispiel Erfahrung für eine Quest
+    local entry = findByName(name)
+    if entry then
+        account.unmatched[name] = nil
+        record(entry.ids[1], "EP", "xp")
+    else
+        account.unmatched[name] = (account.unmatched[name] or 0) + 1
+    end
+end
+
+local function onBoss(name, source)
+    if not inDungeon() or not Data.ready or isSecret(name) or type(name) ~= "string" then return end
+    local entry = findByName(name)
+    if entry then record(entry.ids[1], "Boss", source) end
+end
+
+local function unmatchedNames()
+    local names = {}
+    for name in pairs(account.unmatched) do names[#names + 1] = name end
+    table.sort(names)
+    return #names > 0 and table.concat(names, ", ", 1, math.min(#names, 10)) or nil
 end
 
 ------------------------------------------------------------------ TomTom
@@ -278,7 +442,7 @@ local missing
 -- Addons kommen nicht ins Internet. Darum gibt es einen fertigen Link zum Kopieren,
 -- der die Meldung auf GitHub schon ausfüllt.
 local ISSUE_URL = "https://github.com/PapaDerNerd/Killbuch/issues/new"
-ns.CURSEFORGE_URL = nil -- eintragen, sobald das Projekt online ist
+ns.CURSEFORGE_URL = "https://www.curseforge.com/wow/addons/slaybook/comments"
 
 local function encode(text)
     return (text:gsub("[^%w%-_%.~]", function(c) return ("%%%02X"):format(c:byte()) end))
@@ -300,6 +464,10 @@ function ns.ReportURL()
         ("Kills: event %d, death %d, loot %d, unreadable %d")
             :format(s.Event or 0, s.Tod or 0, s.Beute or 0, s.Geheim or 0),
     }
+    lines[#lines + 1] = ("Dungeon: xp %d, loot %d, boss %d, unreadable xp %d, loot %d")
+        :format(s.EP or 0, s.DungeonBeute or 0, s.Boss or 0, s.EPGeheim or 0, s.BeuteGeheim or 0)
+    local unmatched = unmatchedNames()
+    if unmatched then lines[#lines + 1] = "Unknown names: " .. unmatched end
     if missing then lines[#lines + 1] = "Missing events: " .. missing end
     if Data.problem then lines[#lines + 1] = "Problem: " .. Data.problem:sub(1, 500) end
     return ISSUE_URL .. "?title=" .. encode(L.REPORT_SUBJECT) .. "&body=" .. encode(table.concat(lines, "\n"))
@@ -316,6 +484,10 @@ SlashCmdList.KILLBUCH = function(msg)
             Data.ready and L.STATUS_READY or L.STATUS_LOADING))
         ns.Chat(L.STATUS_KILLS
             :format(s.Event or 0, s.Tod or 0, s.Beute or 0, s.Geheim or 0))
+        ns.Chat(L.STATUS_DUNGEON:format(s.EP or 0, s.DungeonBeute or 0, s.Boss or 0,
+            s.EPGeheim or 0, s.BeuteGeheim or 0))
+        local unmatched = unmatchedNames()
+        if unmatched then ns.Chat(L.STATUS_UNMATCHED:format(unmatched)) end
         if missing then ns.Chat(L.STATUS_MISSING:format(missing)) end
         if Data.problem then ns.Chat(Data.problem) end
     elseif (msg or ""):lower():match("^%s*minimap") then
@@ -357,6 +529,12 @@ local handlers = {
         if isSecret(target) then stat("Geheim") else countKill(target, "Event") end
     end,
     LOOT_OPENED = onLoot,
+    LOOT_READY = onLoot, -- beim schnellen Plündern ist das Fenster sonst schon leer
+    CHAT_MSG_COMBAT_XP_GAIN = onXP,
+    ENCOUNTER_END = function(_, name, _, _, success)
+        if not isSecret(success) and success == 1 then onBoss(name, "encounter") end
+    end,
+    BOSS_KILL = function(_, name) onBoss(name, "boss") end,
     PLAYER_LOGOUT = function()
         -- Kurz gemerkte Leichen, damit Plündern nach /reload nicht doppelt zählt
         char.recent = {}
@@ -383,6 +561,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
         account, char = KillbuchDB, KillbuchCharDB
         account.learned = account.learned or {}
         account.stats = account.stats or {}
+        account.unmatched = account.unmatched or {}
+        char.run = char.run or {}
+        for key, run in pairs(char.run) do
+            if time() - run.t > RUN_SECONDS then char.run[key] = nil end
+        end
         account.scope = account.scope or "char"
         counted = char.recent or {}
         char.recent = nil

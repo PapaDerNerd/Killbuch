@@ -44,18 +44,18 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 ## Good to know
 
 - Kills count from the moment you install the addon. Earlier kills cannot be read.
-- **Dungeons and raids:** WoW Forever can hide from addons which enemy died there, so kills inside instances may not be counted.
+- **Dungeons and raids:** WoW Forever hides from addons which enemy died there. Kills count when they give you experience, when you loot the corpse, or when the game reports a boss kill.
 - New WoW Forever enemies that are missing from the list are added as soon as you see them, so totals can grow.
 - Enemies tagged by other players do not count. Critters do not count either.
 - Keep enemy nameplates on so that kills by helpers without a target of their own are detected reliably.
 
 Enemy data is read from QuestieDB while you play and is not included in this addon. Thanks to the Questie team!
 
-Found a bug or have an idea? Use "Report a bug" in the in-game help or open an issue at https://github.com/PapaDerNerd/Killbuch/issues. Comments are welcome too.
+Found a bug or have an idea? Use "Report a bug" in the in-game help or open an issue at https://github.com/PapaDerNerd/Killbuch/issues. Comments on [CurseForge](https://www.curseforge.com/wow/addons/slaybook/comments) are welcome too.
 
 ## Installation
 
-Copy the `Killbuch` folder into `World of Warcraft/_forever_/Interface/AddOns` and restart the game.
+Install it from [CurseForge](https://www.curseforge.com/wow/addons/slaybook), or copy the `Killbuch` folder into `World of Warcraft/_forever_/Interface/AddOns` and restart the game.
 
 ## License
 
@@ -111,11 +111,11 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 ## Gut zu wissen
 
 - Gezählt wird ab der Installation. Frühere Kills lassen sich nicht auslesen.
-- **Dungeons und Raids:** WoW Forever kann dort vor Addons verbergen, welcher Gegner gestorben ist. Kills in Instanzen zählen deshalb eventuell nicht.
+- **Dungeons und Raids:** WoW Forever verbirgt dort vor Addons, welcher Gegner gestorben ist. Ein Kill zählt, wenn er dir Erfahrung gibt, wenn du die Leiche plünderst oder wenn das Spiel einen Bosskill meldet.
 - Neue Forever-Gegner, die in der Liste fehlen, kommen dazu, sobald du sie siehst. Die Gesamtzahl kann also wachsen.
 - Gegner, die anderen Spielern gehören, zählen nicht. Kleintiere auch nicht.
 - Lass gegnerische Namensplaketten an, damit auch Kills von Helfern ohne eigenes Ziel sicher erkannt werden.
 
 Die Gegnerdaten liest das Addon beim Spielen aus QuestieDB, sie sind nicht enthalten. Danke an das Questie-Team!
 
-Fehler gefunden oder eine Idee? Nutze „Fehler melden“ in der Hilfe im Spiel oder melde dich unter https://github.com/PapaDerNerd/Killbuch/issues. Kommentare sind auch willkommen.
+Fehler gefunden oder eine Idee? Nutze „Fehler melden“ in der Hilfe im Spiel oder melde dich unter https://github.com/PapaDerNerd/Killbuch/issues. Kommentare auf [CurseForge](https://www.curseforge.com/wow/addons/slaybook/comments) sind auch willkommen.

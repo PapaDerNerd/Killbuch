@@ -31,7 +31,7 @@ local L = {
         { "Searching, filtering, sorting", "Search: type part of a name. Select \"All enemies\" on the left to search every zone.\n\nAll / Missing / Done: shows only what you want to see.\n\nType: every click switches between All, Elite, Rare, Boss and Event.\n\nSorting: click Enemy, Level, First kill or Count. Click again to reverse the order." },
         { "Character or account", "The red bookmark at the top switches between the kills of this character and the kills of all your characters. Both are always recorded." },
         { "Statistics", "The green bookmark opens your statistics for a day, week or month: kills, new enemies, the most killed enemies and zones, and your records. The arrows or the mouse wheel move through time. Click a bar in the week or month to see that day." },
-        { "What counts as a kill?", "Your own killing blows, kills by your pets and helpers (hunter pets, demons, elementals, totems) and kills by your group.\n\nEnemies tagged by other players and critters do not count. Kills from before you installed the addon cannot be read.\n\nTip: keep enemy nameplates on, so kills by helpers are detected reliably. In dungeons and raids, WoW Forever can hide which enemy died, so kills there may not be counted." },
+        { "What counts as a kill?", "Your own killing blows, kills by your pets and helpers (hunter pets, demons, elementals, totems) and kills by your group.\n\nEnemies tagged by other players and critters do not count. Kills from before you installed the addon cannot be read.\n\nTip: keep enemy nameplates on, so kills by helpers are detected reliably. In dungeons and raids, WoW Forever hides which enemy died. Kills there count when they give you experience, when you loot the corpse, or when the game reports a boss kill." },
         { "New enemies and events", "Enemies missing from the list are added as soon as you see them. That is why totals can grow.\n\nEvent enemies have their own section at the bottom of the zone list and do not count towards their zone." },
         { "Minimap button", "Left-click opens the book, right-click switches between character and account. Drag it to move it around the minimap." },
         { "Commands", "/slaybook - open or close the book\n/slaybook help - this help\n/slaybook report - report a bug\n/slaybook minimap - hide or show the minimap button\n/slaybook stats - statistics\n/slaybook animation - turn page turning on or off\n/slaybook status - version and kill detection info" },
@@ -75,6 +75,8 @@ local L = {
     -- /slaybook status
     STATUS = "Version %s, %d enemies listed, %s", STATUS_READY = "fully loaded", STATUS_LOADING = "still loading",
     STATUS_KILLS = "Kills detected: %d by kill event, %d by death (pets), %d by loot, %d messages unreadable",
+    STATUS_DUNGEON = "Dungeons: %d by experience, %d by loot, %d bosses. Unreadable: %d experience, %d loot",
+    STATUS_UNMATCHED = "Killed in dungeons, but not in the list: %s",
     STATUS_MISSING = "Not available: %s",
 }
 
@@ -109,7 +111,7 @@ if GetLocale() == "deDE" then
             { "Suchen, filtern, sortieren", "Suche: Tippe einen Teil des Namens ein. Mit \"Alle Gegner\" links durchsuchst du alle Zonen.\n\nAlle / Offen / Erledigt: zeigt nur, was du sehen willst.\n\nTyp: Jeder Klick wechselt zwischen Alle, Elite, Selten, Boss und Event.\n\nSortieren: Klicke auf Gegner, Stufe, Erster Kill oder Anzahl. Ein zweiter Klick dreht die Reihenfolge um." },
             { "Charakter oder Account", "Das rote Lesezeichen oben wechselt zwischen den Kills dieses Charakters und den Kills aller deiner Charaktere. Gespeichert wird immer beides." },
             { "Statistik", "Das grüne Lesezeichen öffnet deine Statistik für Tag, Woche oder Monat: Kills, neue Gegner, häufigste Gegner und Zonen und deine Rekorde. Mit den Pfeilen oder dem Mausrad gehst du durch die Zeit. Ein Klick auf einen Balken in Woche oder Monat zeigt diesen Tag." },
-            { "Was zählt als Kill?", "Deine eigenen Todesstöße, Kills deiner Begleiter und Helfer (Jägertiere, Dämonen, Elementare, Totems) und Kills deiner Gruppe.\n\nGegner, die anderen Spielern gehören, und Kleintiere zählen nicht. Kills vor der Installation lassen sich nicht auslesen.\n\nTipp: Lass gegnerische Namensplaketten an, damit Kills von Helfern sicher erkannt werden. In Dungeons und Raids kann WoW Forever verbergen, welcher Gegner gestorben ist. Kills dort zählen deshalb eventuell nicht." },
+            { "Was zählt als Kill?", "Deine eigenen Todesstöße, Kills deiner Begleiter und Helfer (Jägertiere, Dämonen, Elementare, Totems) und Kills deiner Gruppe.\n\nGegner, die anderen Spielern gehören, und Kleintiere zählen nicht. Kills vor der Installation lassen sich nicht auslesen.\n\nTipp: Lass gegnerische Namensplaketten an, damit Kills von Helfern sicher erkannt werden. In Dungeons und Raids verbirgt WoW Forever, welcher Gegner gestorben ist. Dort zählt ein Kill, wenn er dir Erfahrung gibt, wenn du die Leiche plünderst oder wenn das Spiel einen Bosskill meldet." },
             { "Neue Gegner und Events", "Fehlt ein Gegner in der Liste, kommt er dazu, sobald du ihn siehst. Deshalb kann die Gesamtzahl wachsen.\n\nEvent-Gegner haben einen eigenen Abschnitt ganz unten in der Zonenliste und zählen nicht zu ihrer Zone." },
             { "Minimap-Knopf", "Linksklick öffnet das Buch, Rechtsklick wechselt zwischen Charakter und Account. Mit Ziehen verschiebst du ihn um die Minimap." },
             { "Befehle", "/killbuch - Buch öffnen oder schließen\n/killbuch hilfe - diese Hilfe\n/killbuch melden - Fehler melden\n/killbuch minimap - Minimap-Knopf aus- oder einblenden\n/killbuch statistik - Statistik öffnen\n/killbuch animation - Umblättern aus- oder einschalten\n/killbuch status - Version und Infos zur Kill-Erkennung" },
@@ -149,6 +151,8 @@ if GetLocale() == "deDE" then
 
         STATUS = "Version %s, %d Gegner in der Liste, %s", STATUS_READY = "fertig geladen", STATUS_LOADING = "lädt noch",
         STATUS_KILLS = "Kills erkannt: %d über Kill-Event, %d über Tod (Begleiter), %d über Beute, %d Meldungen nicht lesbar",
+        STATUS_DUNGEON = "Dungeons: %d über Erfahrung, %d über Beute, %d Bosse. Nicht lesbar: %d Erfahrung, %d Beute",
+        STATUS_UNMATCHED = "Im Dungeon getötet, aber nicht in der Liste: %s",
         STATUS_MISSING = "Nicht verfügbar: %s",
     }
 end

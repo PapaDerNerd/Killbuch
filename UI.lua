@@ -574,7 +574,7 @@ end
 
 local function createReport()
     report = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    report:SetSize(490, ns.CURSEFORGE_URL and 280 or 220)
+    report:SetSize(490, ns.CURSEFORGE_URL and 255 or 220)
     report:SetPoint("CENTER")
     report:SetFrameStrata("DIALOG")
     report:EnableMouse(true)
