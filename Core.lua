@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local Data, L = ns.Data, ns.L
 
-ns.VERSION = "0.9.1"
+ns.VERSION = "0.10.1"
 ns.RANKS = { L.RANK_ELITE, L.RANK_RARE_ELITE, L.RANK_BOSS, L.RANK_RARE }
 
 local CLASSIFICATION = { elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
@@ -172,11 +172,13 @@ local function record(id, source, runSource)
     stat(source)
     local before = entry and ns.EntryKills(entry)
     local now = time()
+    local anyNew
     for _, store in ipairs({ char, account }) do
         local isNew
         if entry then isNew = ns.EntryKills(entry, store.kills) == 0 else isNew = store.kills[id] == nil end
         ns.Stats.Record(store, id, now, isNew)
         bump(store.kills, id, now)
+        anyNew = anyNew or isNew
     end
 
     if entry and before == 0 then
@@ -184,6 +186,7 @@ local function record(id, source, runSource)
         ns.UI.Toast(entry, done, total)
         ns.Chat(L.CHAT_NEW:format(entry.name, entry.zone.name, done, total))
     end
+    if entry and anyNew then ns.Titles.Check(entry.zone.id) end
     ns.Changed()
 end
 
@@ -494,6 +497,8 @@ SlashCmdList.KILLBUCH = function(msg)
         ns.ToggleMinimapButton()
     elseif (msg or ""):lower():match("^%s*stat") then
         ns.UI.ShowStats()
+    elseif (msg or ""):lower():match("^%s*tit[el]") then
+        ns.UI.ShowTitles()
     elseif (msg or ""):lower():match("^%s*animation") then
         account.noAnimation = not account.noAnimation or nil
         ns.Chat(account.noAnimation and L.ANIMATION_OFF or L.ANIMATION_ON)
@@ -562,6 +567,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         account.learned = account.learned or {}
         account.stats = account.stats or {}
         account.unmatched = account.unmatched or {}
+        ns.Titles.Prepare(account, char)
         char.run = char.run or {}
         for key, run in pairs(char.run) do
             if time() - run.t > RUN_SECONDS then char.run[key] = nil end
@@ -586,6 +592,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
                 for id in pairs(account.kills) do learn(id) end
                 if Data.problem then ns.Chat(Data.problem) end
                 ns.Chat(L.CHAT_READY:format(#Data.entries))
+                ns.Titles.CatchUp()
                 ns.Changed()
             end)
         end)

@@ -14,7 +14,7 @@ local GREEN = { 0.10, 0.36, 0.08 }
 
 local window, zoneList, summary, scopeButton, typeButton, stateButtons
 local right, chapter, progress, bar, pageText, previousButton, nextButton
-local help, helpButton, stats, statsButton
+local help, helpButton, stats, statsButton, titles, titlesButton, worn
 local rows, headers = {}, {}
 local mobs = {}                -- gefilterte Gegner des Kapitels
 local page = 1
@@ -216,10 +216,11 @@ end
 local function day(stamp) return date(L.DATE, stamp) end
 
 ------------------------------------------------------------------ Zonenliste
--- Hilfe und Statistik sind eigene Kapitel auf der rechten Seite
+-- Hilfe, Statistik und Titel sind eigene Kapitel auf der rechten Seite
 local function closeChapters()
     help:Hide()
     stats:Hide()
+    titles:Hide()
 end
 
 local function openZone(id, atEnd)
@@ -444,7 +445,12 @@ function UI.Refresh(toFirstPage)
     local zone = Data.zones[selected]
     local done, total = ns.Progress(zone and zone.entries or Data.entries)
     chapter:SetText(zone and zone.name or L.ALL_ENEMIES)
-    progress:SetText(L.PROGRESS:format(done, total, ns.Decimal(total > 0 and done / total * 100 or 0)))
+    local titleID = zone and selected or "all"
+    if ns.Titles.IsEarned(titleID) then
+        progress:SetText(L.PROGRESS_TITLE:format(done, total, ns.Titles.Name(titleID)))
+    else
+        progress:SetText(L.PROGRESS:format(done, total, ns.Decimal(total > 0 and done / total * 100 or 0)))
+    end
     bar:SetMinMaxValues(0, math.max(1, total))
     bar:SetValue(done)
 
@@ -456,7 +462,11 @@ function UI.Refresh(toFirstPage)
         summary:SetText(L.LOADING)
     end
 
+    local wornTitle = ns.Titles.Worn()
+    worn:SetText(wornTitle and L.WORN:format(UnitName("player") or "", wornTitle) or "")
+
     ns.Stats.Refresh()
+    ns.Titles.Refresh()
     scopeButton:SetCaption(ns.IsAccountScope() and L.SCOPE_ACCOUNT or L.SCOPE_CHAR)
     typeButton:SetCaption(L.TYPE:format(TYPES[filterType]))
     typeButton:SetActive(filterType ~= 0)
@@ -547,6 +557,24 @@ local function createStats()
         statsButton:SetCaption(L.STATS)
     end)
     stats:Hide()
+end
+
+local function createTitles()
+    titles = ns.Titles.CreatePage(window, { ink = ink, text = text, list = createList, INK = INK, RED = RED },
+        function(id)
+            turnToZone(id)
+            zoneList:ScrollTo(zoneIndex(id))
+        end)
+    titles:SetScript("OnShow", function()
+        right:Hide()
+        ns.Titles.Refresh(true)
+        titlesButton:SetCaption(L.HELP_BACK)
+    end)
+    titles:SetScript("OnHide", function()
+        right:Show()
+        titlesButton:SetCaption(L.TITLES)
+    end)
+    titles:Hide()
 end
 
 ------------------------------------------------------------------ Fehler melden
@@ -645,7 +673,10 @@ local function createLeftPage()
     title:SetPoint("TOP", 0, -2)
     title:SetText(L.TITLE)
     summary = ink(text(left, "GameFontHighlightSmall", "CENTER"), INK, 0.75)
-    summary:SetPoint("TOP", 0, -28)
+    summary:SetPoint("TOP", 0, -25)
+    worn = ink(text(left, "GameFontHighlightSmall", "CENTER"), RED, 0.9)
+    worn:SetPoint("TOP", 0, -39)
+    worn:SetWidth(400)
 
     local edit = CreateFrame("EditBox", nil, left)
     edit:SetFontObject("GameFontHighlight")
@@ -713,6 +744,7 @@ local function createRightPage()
     chapter:SetWidth(PAGE_INNER)
     progress = ink(text(right, "GameFontHighlightSmall", "CENTER"), INK, 0.8)
     progress:SetPoint("TOP", 0, -28)
+    progress:SetWidth(PAGE_INNER)
     bar = CreateFrame("StatusBar", nil, right)
     bar:SetPoint("TOPLEFT", 90, -46)
     bar:SetPoint("TOPRIGHT", -90, -46)
@@ -770,11 +802,15 @@ local function createWindow()
     statsButton = ribbon(100, 0.10, 0.27, 0.12, function() toggleChapter(stats) end)
     statsButton:SetPoint("RIGHT", helpButton, "LEFT", -12, 0)
     statsButton:SetCaption(L.STATS)
+    titlesButton = ribbon(80, 0.29, 0.12, 0.33, function() toggleChapter(titles) end)
+    titlesButton:SetPoint("RIGHT", statsButton, "LEFT", -12, 0)
+    titlesButton:SetCaption(L.TITLES)
 
     createLeftPage()
     createRightPage()
     createHelp()
     createStats()
+    createTitles()
 
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 4, 4)
@@ -795,22 +831,28 @@ end
 
 function UI.ShowHelp()
     if not window or not window:IsShown() then UI.Toggle() end
-    stats:Hide()
+    closeChapters()
     help:Show()
 end
 
 function UI.ShowStats()
     if not window or not window:IsShown() then UI.Toggle() end
-    help:Hide()
+    closeChapters()
     stats:Show()
 end
 
------------------------------------------------------------------- Meldung beim ersten Kill
+function UI.ShowTitles()
+    if not window or not window:IsShown() then UI.Toggle() end
+    closeChapters()
+    titles:Show()
+end
+
+------------------------------------------------------------------ Meldungen
 local toast
-function UI.Toast(entry, done, total)
+local function showToast(heading, info, seconds, sound)
     if not toast then
         toast = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        toast:SetSize(340, 58)
+        toast:SetSize(390, 58)
         toast:SetPoint("TOP", 0, -150)
         toast:SetFrameStrata("HIGH")
         backdrop(toast, 0.09, 0.07, 0.05, 0.95)
@@ -820,20 +862,30 @@ function UI.Toast(entry, done, total)
         icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
         toast.title = text(toast, "GameFontNormal")
         toast.title:SetPoint("TOPLEFT", 58, -13)
-        toast.title:SetWidth(270)
+        toast.title:SetWidth(320)
         toast.info = text(toast, "GameFontHighlightSmall")
         toast.info:SetPoint("BOTTOMLEFT", 58, 13)
-        toast.info:SetWidth(270)
+        toast.info:SetWidth(320)
         toast:SetScript("OnUpdate", function(self, elapsed)
             self.left = self.left - elapsed
             if self.left <= 0 then self:Hide() else self:SetAlpha(math.min(1, self.left)) end
         end)
     end
-    local complete = done == total
-    toast.title:SetText((complete and L.TOAST_COMPLETE or L.TOAST_NEW):format(entry.name))
-    toast.info:SetText(entry.zone.name .. "  " .. done .. "/" .. total)
-    toast.left = complete and 7 or 4
+    toast.title:SetText(heading)
+    toast.info:SetText(info)
+    toast.left = seconds
     toast:SetAlpha(1)
     toast:Show()
-    PlaySound(complete and 888 or 878, "Master") -- Stufenaufstieg / Quest abgeschlossen
+    PlaySound(sound, "Master")
+end
+
+-- Erster Kill eines Gegners
+function UI.Toast(entry, done, total)
+    showToast(L.TOAST_NEW:format(entry.name), entry.zone.name .. "  " .. done .. "/" .. total, 4,
+        878) -- Quest abgeschlossen
+end
+
+-- Gebiet komplett
+function UI.TitleToast(name, place)
+    showToast(name, L.TOAST_TITLE:format(place), 8, 888) -- Stufenaufstieg
 end

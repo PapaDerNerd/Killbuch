@@ -1,5 +1,16 @@
 # Killbuch
 
+## 0.10.1
+- Eigene Titel für die Flusslande und die Insel Zephras
+- Lange Gebietsnamen im Titelkapitel werden nicht mehr abgeschnitten
+
+## 0.10.0
+- Titel, nur zum Spaß: Jedes komplette Gebiet bringt einen witzigen Titel, 87 gibt es insgesamt
+- Neues Kapitel "Titel" (lila Lesezeichen oder `/killbuch titel`): verdiente zuerst, dann die Gebiete, bei denen am wenigsten fehlt
+- Ein verdienter Titel lässt sich anklicken und steht dann unter deinem Namen im Buch
+- Schon komplette Gebiete werden beim ersten Start nachgetragen
+- Behoben: Die Seite "Alle Gegner" zeigte Überschrift und Fortschritt von "Unbekannte Zone"
+
 ## 0.9.1
 - Deutsch: Weibliche Gegner in Dungeons zählen zum passenden Eintrag, zum Beispiel "Hexenmeisterin der Sengenden Klinge" zu "Searingblade-Hexenmeister"
 

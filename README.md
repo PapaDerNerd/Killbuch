@@ -17,6 +17,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Pet kills count:** hunter pets, warlock demons, mage elementals and other helpers
 - **A real book:** leather cover, parchment pages and a page that turns when you switch zones
 - **Statistics** for every day, week and month: charts, most killed enemies, zones and your record day
+- **Titles:** every completed zone, dungeon or event earns you a funny title, just for fun and kept secret until you get it
 - **Character or account:** switch the view with one click
 - **"New in your Slaybook" alert** with sound on every first kill
 - **Unit tooltip** shows your kill count or "not in your book yet!"
@@ -37,6 +38,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - `/slaybook` (or `/killbuch`): open the book
 - `/slaybook help`: built-in help
 - `/slaybook stats`: statistics
+- `/slaybook titles`: your titles
 - `/slaybook report`: copy a ready-made bug report link
 - `/slaybook minimap`: hide or show the minimap button
 - `/slaybook status`: version and kill detection info
@@ -80,6 +82,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - **Begleiter-Kills zählen:** Jägertiere, Dämonen, Elementare und andere Helfer
 - **Ein echtes Buch:** Ledereinband, Pergamentseiten und eine Seite, die beim Wechsel der Zone umblättert
 - **Statistik** für Tag, Woche und Monat: Diagramme, häufigste Gegner, Zonen und dein Rekordtag
+- **Titel:** Jedes komplette Gebiet bringt dir einen witzigen Titel, nur zum Spaß und geheim, bis du ihn hast
 - **Charakter oder Account:** Ansicht mit einem Klick wechseln
 - **Meldung „Neu im Killbuch“** mit Sound bei jedem ersten Kill
 - **Tooltip** am Gegner zeigt deine Kills oder „noch nicht im Buch!“
@@ -104,6 +107,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - `/killbuch`: Buch öffnen
 - `/killbuch hilfe`: eingebaute Hilfe
 - `/killbuch statistik`: Statistik öffnen
+- `/killbuch titel`: deine Titel
 - `/killbuch melden`: fertigen Link für eine Fehlermeldung kopieren
 - `/killbuch minimap`: Minimap-Knopf aus- oder einblenden
 - `/killbuch status`: Version und Infos zur Kill-Erkennung

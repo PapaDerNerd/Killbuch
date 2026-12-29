@@ -105,7 +105,7 @@ end
 
 local function zoneName(id)
     if EVENT_NAMES[id] then return EVENT_NAMES[id] end
-    if id == 0 then return L.UNKNOWN_ZONE end
+    if id == "unknown" then return L.UNKNOWN_ZONE end
     local name = C_Map.GetAreaInfo(id)
     if name and name ~= "" then return name end
     if dungeons and dungeons[id] then return dungeons[id][1] end
@@ -129,7 +129,9 @@ end
 -- Gleichnamige Gegner derselben Zone (mehrere NpcIDs) werden ein Eintrag.
 local function add(id, name, lo, hi, rank, zoneID)
     if Data.byId[id] then return Data.byId[id] end
-    local zone = getZone(canonicalZone(zoneID))
+    local place = canonicalZone(zoneID)
+    -- Die 0 steht im Buch schon für "Alle Gegner"
+    local zone = getZone(place == 0 and "unknown" or place)
     local key = zone.id .. "|" .. (name or ("#" .. id))
     local entry = groups[key]
     if not entry then
