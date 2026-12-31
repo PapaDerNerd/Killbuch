@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local Data, L = ns.Data, ns.L
 
-ns.VERSION = "0.10.1"
+ns.VERSION = "0.10.2"
 ns.RANKS = { L.RANK_ELITE, L.RANK_RARE_ELITE, L.RANK_BOSS, L.RANK_RARE }
 
 local CLASSIFICATION = { elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
@@ -15,6 +15,8 @@ local plates = {}            -- sichtbare Namensplaketten
 local seen = {}              -- NpcID -> Name/Level, diese Sitzung gesehen
 local ignored = {}           -- NpcID -> true, Kleintiere und Totems
 local targetGUID
+local pending = {}           -- Dungeon-Meldungen aus der Ladezeit
+local loginTime = 0
 
 ------------------------------------------------------------------ Helfer
 function ns.Chat(msg) print("|cffe0a030" .. L.TITLE .. ":|r " .. msg) end
@@ -85,19 +87,27 @@ function ns.Changed()
 end
 
 ------------------------------------------------------------------ Nachtragen
-local function learn(id)
-    if Data.byId[id] then return end
-    local info = account.learned[id]
-    local known = seen[id]
+-- place: Zone des Fundes, ohne Angabe die aktuelle
+local function learn(id, place)
+    local info, known = account.learned[id], seen[id]
     if info then
-        -- Name war beim Kill geheim und ist jetzt bekannt
-        if info.name or not known or not known.name then return end
-        info.name = known.name
-        return -- erscheint nach dem nächsten Laden mit Namen
+        -- Was beim ersten Mal geheim war, ist jetzt vielleicht bekannt
+        if known and known.name and not (info.name and info.lo and info.zone ~= 0) then
+            info.name = info.name or known.name
+            info.lo, info.hi = info.lo or known.level, info.hi or known.level
+            info.rank = (info.rank or 0) ~= 0 and info.rank or known.rank
+            if info.zone == 0 then info.zone = Data.CurrentZone() or 0 end
+            if Data.ready then
+                Data.UpdateLearned(id, info)
+                ns.Changed()
+            end
+        end
+        return
     end
+    if Data.byId[id] then return end
     known = known or {}
     info = { name = known.name, lo = known.level, hi = known.level, rank = known.rank,
-        zone = Data.CurrentZone() or 0 }
+        zone = place or Data.CurrentZone() or 0 }
     account.learned[id] = info
     if Data.ready then
         Data.AddLearned(id, info)
@@ -207,7 +217,8 @@ local CLAIM_SECONDS = 60
 local function claim(unit)
     local guid = read(UnitGUID, unit)
     if not npcID(guid) or counted[guid] then return end
-    if read(UnitIsTapDenied, unit) then
+    local denied = read(UnitIsTapDenied, unit)
+    if denied then
         engaged[guid] = nil -- gehört einem anderen Spieler
         return
     end
@@ -215,6 +226,7 @@ local function claim(unit)
         if engaged[guid] and time() - engaged[guid] <= CLAIM_SECONDS then countKill(guid, "Tod") end
         return
     end
+    if denied ~= false then return end -- nicht lesbar: lieber nicht zählen
     if read(UnitCanAttack, "player", unit) == false or read(UnitAffectingCombat, unit) == false then return end
     -- Dein Ziel und das des Begleiters gelten direkt, andere nur, wenn sie auf euch wütend sind
     if unit == "target" or unit == "pettarget"
@@ -331,71 +343,121 @@ local function nameFromXP(message)
     end
 end
 
--- Zuerst in diesem Dungeon suchen, dann überall
-local function findExact(wanted, zone)
-    for _, list in ipairs({ zone and zone.entries or {}, Data.entries }) do
-        for _, entry in ipairs(list) do
-            if entry.search == wanted then return entry end
-        end
+-- Nur in diesem Dungeon suchen. Ein gleicher Name irgendwo auf der Welt ist kein Beweis.
+local function findExact(wanted, zoneID)
+    local zone, extra = Data.zones[zoneID], Data.zones.extra
+    for _, entry in ipairs(zone and zone.entries or {}) do
+        if entry.search == wanted then return entry end
+    end
+    for _, entry in ipairs(extra and extra.entries or {}) do
+        if entry.home == zoneID and entry.search == wanted then return entry end
     end
 end
 
--- Auf Deutsch heißen weibliche Gegner anders, die Liste kennt nur die männliche Form:
--- "Hexenmeisterin der Sengenden Klinge" ist dort "Searingblade-Hexenmeister".
--- Passt der Name umgeformt nicht genau, zählt der Beruf, aber nur wenn ihn in diesem
--- Dungeon genau ein Gegner hat.
-local function findFemale(wanted, zone)
+-- Auf Deutsch heißen weibliche Gegner anders, die Liste kennt nur die männliche Form.
+-- Diese hier sind im Spiel bestätigt und lassen sich nicht aus dem Namen ableiten.
+local FEMALE = {
+    ["hexenmeisterin der sengenden klinge"] = 11324, -- Searingblade-Hexenmeister
+    ["kultistin der sengenden klinge"] = 11322,      -- Searingblade-Kultist
+    ["vollstreckerin der sengenden klinge"] = 11323, -- Searingblade-Vollstrecker
+}
+
+-- "Ragefire-Schamanin" -> "Ragefire-Schamane": Der ganze Name muss passen
+local function findFemale(wanted, zoneID)
+    local known = FEMALE[wanted] and Data.byId[FEMALE[wanted]]
+    if known then return known end
     for from, word, to in wanted:gmatch("()([^%s%-]+)()") do
         local stem = #word > 5 and word:match("^(.+)in$")
         for _, ending in ipairs(stem and { "", "e", "er" } or {}) do
-            local male = stem .. ending
-            local entry = findExact(wanted:sub(1, from - 1) .. male .. wanted:sub(to), zone)
+            local entry = findExact(wanted:sub(1, from - 1) .. stem .. ending .. wanted:sub(to), zoneID)
             if entry then return entry end
-            local found, several
-            for _, candidate in ipairs(zone and zone.entries or {}) do
-                for part in candidate.search:gmatch("[^%s%-]+") do
-                    if part == male then
-                        several = found ~= nil
-                        found = candidate
-                        break
-                    end
-                end
-                if several then break end
-            end
-            if found and not several then return found end
         end
     end
 end
 
-local function findByName(name)
+local function findByName(name, zoneID)
+    if not zoneID then return end
     local wanted = ns.Lower(name)
-    local zone = Data.zones[Data.CurrentZone() or -1]
-    return findExact(wanted, zone) or GetLocale() == "deDE" and findFemale(wanted, zone) or nil
+    return findExact(wanted, zoneID) or GetLocale() == "deDE" and findFemale(wanted, zoneID) or nil
+end
+
+local function countXP(name, zoneID)
+    local entry = findByName(name, zoneID)
+    if entry then
+        account.unmatched[name] = nil
+        record(entry.ids[1], "EP", "xp")
+    else
+        local zone = Data.zones[zoneID or -1]
+        local open = account.unmatched[name] or { n = 0 }
+        open.n, open.zone = open.n + 1, zone and zone.name or open.zone
+        account.unmatched[name] = open
+    end
+end
+
+local function countBossName(name, zoneID, source)
+    local entry = findByName(name, zoneID)
+    if entry then record(entry.ids[1], "Boss", source) end
+end
+
+-- ids: Gegnernummern der besiegten Bosse, unabhängig von der Sprache
+local function countEncounter(boss, zoneID)
+    local found = false
+    for _, id in ipairs(boss.ids) do
+        if Data.byId[id] then
+            record(id, "Boss", "encounter")
+            found = true
+        end
+    end
+    if not found and boss.name then countBossName(boss.name, zoneID, "encounter") end
+end
+
+-- Kurz nach dem Einloggen fehlt die Liste noch: Meldungen merken, später zählen
+local function whenReady(count, what, source)
+    if Data.ready then
+        count(what, Data.CurrentZone(), source)
+    elseif #pending < 200 then
+        pending[#pending + 1] = { count, what, select(8, GetInstanceInfo()), source }
+    end
+end
+
+local function countPending()
+    local waiting = pending
+    pending = {}
+    for _, p in ipairs(waiting) do p[1](p[2], Data.ZoneOfInstance(p[3]), p[4]) end
 end
 
 local function onXP(message)
     if not inDungeon() then return end
     if isSecret(message) then stat("EPGeheim") return end
     local name = nameFromXP(message)
-    if not name or not Data.ready then return end -- zum Beispiel Erfahrung für eine Quest
-    local entry = findByName(name)
-    if entry then
-        account.unmatched[name] = nil
-        record(entry.ids[1], "EP", "xp")
-    else
-        account.unmatched[name] = (account.unmatched[name] or 0) + 1
-    end
+    if name then whenReady(countXP, name) end -- sonst zum Beispiel Erfahrung für eine Quest
 end
 
-local function onBoss(name, source)
-    if not inDungeon() or not Data.ready or isSecret(name) or type(name) ~= "string" then return end
-    local entry = findByName(name)
-    if entry then record(entry.ids[1], "Boss", source) end
+local function plain(v, kind)
+    if not isSecret(v) and type(v) == kind then return v end
+end
+
+local function onBossKill(_, name)
+    name = plain(name, "string")
+    if name and inDungeon() then whenReady(countBossName, name, "boss") end
+end
+
+local function onEncounterEnd(_, name, _, _, success, units)
+    if plain(success, "number") ~= 1 or not inDungeon() then return end
+    local boss = { name = plain(name, "string"), ids = {} }
+    for _, unit in ipairs(plain(units, "table") or {}) do
+        unit = plain(unit, "table") or {}
+        local id, health = plain(unit.creatureID, "number"), plain(unit.remainingHealthPercent, "number")
+        if id and (health or 0) <= 0 then boss.ids[#boss.ids + 1] = id end
+    end
+    whenReady(countEncounter, boss)
 end
 
 local function unmatchedNames()
     local names = {}
-    for name in pairs(account.unmatched) do names[#names + 1] = name end
+    for name, open in pairs(account.unmatched) do
+        names[#names + 1] = ("%s (%d×%s)"):format(name, open.n, open.zone and ", " .. open.zone or "")
+    end
     table.sort(names)
     return #names > 0 and table.concat(names, ", ", 1, math.min(#names, 10)) or nil
 end
@@ -463,7 +525,8 @@ function ns.ReportURL()
         ("WoW: %s (%s), %s"):format(tostring(version), tostring(build), GetLocale()),
         "Class: " .. (class or "?"),
         ("Zone: %s%s"):format(zone and zone.name or "?", IsInInstance() and " (instance)" or ""),
-        ("Enemies: %d, %s"):format(#Data.entries, Data.ready and "ready" or "loading"),
+        ("Enemies: %d, %s, %s"):format(#Data.entries, Data.ready and "ready" or "loading",
+            Data.complete and "complete" or "incomplete"),
         ("Kills: event %d, death %d, loot %d, unreadable %d")
             :format(s.Event or 0, s.Tod or 0, s.Beute or 0, s.Geheim or 0),
     }
@@ -536,10 +599,8 @@ local handlers = {
     LOOT_OPENED = onLoot,
     LOOT_READY = onLoot, -- beim schnellen Plündern ist das Fenster sonst schon leer
     CHAT_MSG_COMBAT_XP_GAIN = onXP,
-    ENCOUNTER_END = function(_, name, _, _, success)
-        if not isSecret(success) and success == 1 then onBoss(name, "encounter") end
-    end,
-    BOSS_KILL = function(_, name) onBoss(name, "boss") end,
+    ENCOUNTER_END = onEncounterEnd,
+    BOSS_KILL = onBossKill,
     PLAYER_LOGOUT = function()
         -- Kurz gemerkte Leichen, damit Plündern nach /reload nicht doppelt zählt
         char.recent = {}
@@ -567,6 +628,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
         account.learned = account.learned or {}
         account.stats = account.stats or {}
         account.unmatched = account.unmatched or {}
+        for name, open in pairs(account.unmatched) do -- bis 0.10.1 stand hier nur die Anzahl
+            if type(open) == "number" then account.unmatched[name] = { n = open } end
+        end
+        loginTime = time()
         ns.Titles.Prepare(account, char)
         char.run = char.run or {}
         for key, run in pairs(char.run) do
@@ -589,8 +654,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
         C_Timer.After(3, function()
             Data.Start(function()
                 -- Kills aus der Ladezeit, die nicht in der Liste stehen
-                for id in pairs(account.kills) do learn(id) end
+                -- Bei älteren Kills wissen wir nicht mehr, wo es war
+                for id, kill in pairs(account.kills) do learn(id, kill.last < loginTime and 0 or nil) end
+                countPending()
                 if Data.problem then ns.Chat(Data.problem) end
+                if not Data.complete then ns.Chat(L.TITLES_PAUSED) end
                 ns.Chat(L.CHAT_READY:format(#Data.entries))
                 ns.Titles.CatchUp()
                 ns.Changed()

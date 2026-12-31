@@ -118,12 +118,12 @@ local function progress(entries, kills)
 end
 
 local function entriesOf(id)
-    return id == ALL and Data.entries or Data.zones[id].entries
+    return id == ALL and Data.Counted() or Data.zones[id].entries
 end
 
 -- Verdient bleibt verdient, auch wenn später neue Gegner dazukommen.
 local function earn(store, id)
-    if store.titles[id] then return false end
+    if store.titles[id] or not Data.complete then return false end
     local done, total = progress(entriesOf(id), store.kills)
     if total == 0 or done < total then return false end
     store.titles[id] = time()
@@ -144,7 +144,7 @@ end
 
 -- Nach einem ersten Kill: Ist das Gebiet jetzt komplett? true = es gab einen Titel
 function Titles.Check(zoneID)
-    if not Data.ready then return false end
+    if not Data.ready or Data.zones[zoneID].extra then return false end
     local result = false
     for _, id in ipairs({ zoneID, ALL }) do
         local forChar, forAccount = earn(char, id), earn(account, id)
@@ -160,7 +160,9 @@ end
 function Titles.CatchUp()
     local fresh = {}
     local ids = { ALL }
-    for id in pairs(Data.zones) do ids[#ids + 1] = id end
+    for id, zone in pairs(Data.zones) do
+        if not zone.extra then ids[#ids + 1] = id end
+    end
     for _, id in ipairs(ids) do
         local forChar, forAccount = earn(char, id), earn(account, id)
         if forChar or forAccount then fresh[#fresh + 1] = id end
@@ -189,7 +191,9 @@ local function build()
     local items, earned = {}, 0
     local store = ns.Store()
     local ids = { ALL }
-    for id in pairs(Data.zones) do ids[#ids + 1] = id end
+    for id, zone in pairs(Data.zones) do
+        if not zone.extra then ids[#ids + 1] = id end
+    end
     for _, id in ipairs(ids) do
         local got, total = progress(entriesOf(id), store.kills)
         local when = store.titles[id]

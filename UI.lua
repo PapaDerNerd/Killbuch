@@ -273,10 +273,10 @@ local function updateZoneRow(row, item)
 end
 
 local function buildZones()
-    local fields, dungeons, events = {}, {}, {}
+    local fields, dungeons, events, extras = {}, {}, {}, {}
     for id, zone in pairs(Data.zones) do
         local done, total = ns.Progress(zone.entries)
-        local target = zone.event and events or zone.dungeon and dungeons or fields
+        local target = zone.extra and extras or zone.event and events or zone.dungeon and dungeons or fields
         target[#target + 1] = { id = id, name = zone.name, done = done, total = total }
     end
     local function byName(a, b)
@@ -286,7 +286,7 @@ local function buildZones()
     table.sort(fields, byName)
     table.sort(dungeons, byName)
     table.sort(events, byName)
-    local done, total = ns.Progress(Data.entries)
+    local done, total = ns.Progress(Data.Counted())
     local items = { { id = 0, name = L.ALL_ENEMIES, done = done, total = total } }
     if #fields > 0 then items[#items + 1] = { header = L.ZONES } end
     for _, z in ipairs(fields) do items[#items + 1] = z end
@@ -294,6 +294,8 @@ local function buildZones()
     for _, z in ipairs(dungeons) do items[#items + 1] = z end
     if #events > 0 then items[#items + 1] = { header = L.EVENTS } end
     for _, z in ipairs(events) do items[#items + 1] = z end
+    if #extras > 0 then items[#items + 1] = { header = L.EXTRAS } end
+    for _, z in ipairs(extras) do items[#items + 1] = z end
     return items
 end
 
@@ -443,7 +445,7 @@ function UI.Refresh(toFirstPage)
     drawPage()
 
     local zone = Data.zones[selected]
-    local done, total = ns.Progress(zone and zone.entries or Data.entries)
+    local done, total = ns.Progress(zone and zone.entries or Data.Counted())
     chapter:SetText(zone and zone.name or L.ALL_ENEMIES)
     local titleID = zone and selected or "all"
     if ns.Titles.IsEarned(titleID) then

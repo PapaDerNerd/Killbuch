@@ -1,5 +1,16 @@
 # Killbuch
 
+## 0.10.2
+Mehr Verlässlichkeit, viele Hinweise stammen aus einer zweiten Prüfung des Codes:
+- Titel gibt es nur noch, wenn die Gegnerliste vollständig geladen ist. Ohne QuestieDB reichte bisher ein einziger Kill für "Hat wirklich alle erwischt"
+- Selbst gefundene Gegner stehen jetzt unter "Zusätzlich entdeckt" und zählen nicht für Gebiete und Titel. Bisher machte schon das Ansehen einer feindlichen Wache ein Gebiet größer
+- Dungeons: Unbekannte Namen landen nicht mehr bei einem Gegner irgendwo auf der Welt, sondern stehen in `/killbuch status` als "noch nicht zugeordnet"
+- Bosse werden zusätzlich an ihrer Nummer erkannt, auch bei Kämpfen mit mehreren Bossen
+- Dungeon-Kills direkt nach dem Einloggen oder `/reload` gehen nicht mehr verloren
+- Namenlose Gegner bekommen ihren Namen, sobald du sie wiedersiehst
+- Deutsch: Weibliche Gegner werden strenger zugeordnet
+- Der Hilfetext verspricht nicht mehr zu viel
+
 ## 0.10.1
 - Eigene Titel für die Flusslande und die Insel Zephras
 - Lange Gebietsnamen im Titelkapitel werden nicht mehr abgeschnitten

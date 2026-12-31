@@ -47,7 +47,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 
 - Kills count from the moment you install the addon. Earlier kills cannot be read.
 - **Dungeons and raids:** WoW Forever hides from addons which enemy died there. Kills count when they give you experience, when you loot the corpse, or when the game reports a boss kill.
-- New WoW Forever enemies that are missing from the list are added as soon as you see them, so totals can grow.
+- New WoW Forever enemies that are missing from the list are added as soon as you see them. They have their own section and do not count towards zones or titles.
 - Enemies tagged by other players do not count. Critters do not count either.
 - Keep enemy nameplates on so that kills by helpers without a target of their own are detected reliably.
 
@@ -116,7 +116,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 
 - Gezählt wird ab der Installation. Frühere Kills lassen sich nicht auslesen.
 - **Dungeons und Raids:** WoW Forever verbirgt dort vor Addons, welcher Gegner gestorben ist. Ein Kill zählt, wenn er dir Erfahrung gibt, wenn du die Leiche plünderst oder wenn das Spiel einen Bosskill meldet.
-- Neue Forever-Gegner, die in der Liste fehlen, kommen dazu, sobald du sie siehst. Die Gesamtzahl kann also wachsen.
+- Neue Forever-Gegner, die in der Liste fehlen, kommen dazu, sobald du sie siehst. Sie stehen in einem eigenen Abschnitt und zählen nicht für Gebiete und Titel.
 - Gegner, die anderen Spielern gehören, zählen nicht. Kleintiere auch nicht.
 - Lass gegnerische Namensplaketten an, damit auch Kills von Helfern ohne eigenes Ziel sicher erkannt werden.
 

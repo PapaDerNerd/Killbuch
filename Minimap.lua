@@ -27,7 +27,7 @@ local function showTooltip(self)
             GameTooltip:AddDoubleLine(zone.name, ("%d/%d"):format(ns.Progress(zone.entries)), 1, 1, 1, 0.4, 0.9, 0.4)
         end
         GameTooltip:AddDoubleLine(ns.IsAccountScope() and L.MM_PROGRESS_ACCOUNT or L.MM_PROGRESS_CHAR,
-            ("%d/%d"):format(ns.Progress(Data.entries)),
+            ("%d/%d"):format(ns.Progress(Data.Counted())),
             1, 1, 1, 0.4, 0.9, 0.4)
     else
         GameTooltip:AddLine(L.LOADING, 0.8, 0.8, 0.8)

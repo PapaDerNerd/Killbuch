@@ -4,6 +4,8 @@ local L = ns.L
 
 local Data = {
     ready = false,   -- Liste fertig aufgebaut
+    complete = false, -- QuestieDB ganz eingelesen, nur dann gibt es Titel
+    core = {},       -- Einträge aus QuestieDB, ohne "Zusätzlich entdeckt"
     entries = {},    -- alle Einträge
     byId = {},       -- NpcID -> Eintrag
     zones = {},      -- ZonenID -> { id, name, dungeon, entries }
@@ -39,6 +41,13 @@ end
 
 -- Ab dieser NpcID stammen Gegner aus WoW Forever selbst
 local FIRST_FOREVER_ID = 249000
+
+-- Weniger Gegner heißt: QuestieDB wurde nur teilweise gelesen (zuletzt rund 3.800)
+local MIN_ENTRIES = 3000
+
+-- Selbst gefundene Gegner stehen in einem eigenen Abschnitt und zählen nicht für Titel.
+-- Sonst würde schon das Ansehen einer feindlichen Wache ein Gebiet verlängern.
+local EXTRA = "extra"
 
 local lib, dungeons, subZones, areaToMap, mapToArea, instanceToArea
 local dungeonAlias = {}
@@ -105,6 +114,7 @@ end
 
 local function zoneName(id)
     if EVENT_NAMES[id] then return EVENT_NAMES[id] end
+    if id == EXTRA then return L.EXTRA end
     if id == "unknown" then return L.UNKNOWN_ZONE end
     local name = C_Map.GetAreaInfo(id)
     if name and name ~= "" then return name end
@@ -120,7 +130,8 @@ local function getZone(id)
     local zone = Data.zones[id]
     if not zone then
         zone = { id = id, name = zoneName(id), entries = {},
-            dungeon = dungeons ~= nil and dungeons[id] ~= nil, event = EVENT_NAMES[id] ~= nil }
+            dungeon = dungeons ~= nil and dungeons[id] ~= nil, event = EVENT_NAMES[id] ~= nil,
+            extra = id == EXTRA }
         Data.zones[id] = zone
     end
     return zone
@@ -141,6 +152,7 @@ local function add(id, name, lo, hi, rank, zoneID)
         groups[key] = entry
         Data.entries[#Data.entries + 1] = entry
         zone.entries[#zone.entries + 1] = entry
+        if not zone.extra then Data.core[#Data.core + 1] = entry end
     else
         if lo and (not entry.lo or lo < entry.lo) then entry.lo = lo end
         if hi and (not entry.hi or hi > entry.hi) then entry.hi = hi end
@@ -152,8 +164,27 @@ local function add(id, name, lo, hi, rank, zoneID)
 end
 
 function Data.AddLearned(id, info)
-    return add(id, info.name, info.lo, info.hi, info.rank, info.zone)
+    local entry = add(id, info.name, info.lo, info.hi, info.rank, EXTRA)
+    if entry.zone.extra and not entry.home then
+        entry.home = canonicalZone(info.zone)
+        entry.place = zoneName(entry.home == 0 and "unknown" or entry.home)
+    end
+    return entry
 end
+
+-- Trägt nach, was beim ersten Fund noch nicht lesbar war
+function Data.UpdateLearned(id, info)
+    local entry = Data.byId[id]
+    if not entry or not entry.zone.extra then return end
+    if info.name then entry.name, entry.search = info.name, ns.Lower(info.name) end
+    entry.lo, entry.hi = entry.lo or info.lo, entry.hi or info.hi
+    if entry.rank == 0 then entry.rank = info.rank or 0 end
+    entry.home = canonicalZone(info.zone)
+    entry.place = zoneName(entry.home == 0 and "unknown" or entry.home)
+end
+
+-- Was für Fortschritt und Titel zählt
+function Data.Counted() return Data.complete and Data.core or Data.entries end
 
 local function positive(n) return n and n > 0 and n or nil end
 
@@ -201,6 +232,7 @@ local function build()
             readNpc(lib.Npc, ids[i])
             if i % 25 == 0 then coroutine.yield() end
         end
+        Data.complete = #Data.core >= MIN_ENTRIES
     end
     for id, info in pairs(KillbuchDB.learned) do
         if Data.byId[id] then
@@ -222,6 +254,7 @@ function Data.Start(onReady)
             local ok, err = coroutine.resume(Data.thread)
             if not ok then
                 Data.problem = L.LOAD_ERROR:format(tostring(err))
+                Data.complete = false
             end
             if not ok or coroutine.status(Data.thread) == "dead" then
                 self:SetScript("OnUpdate", nil)
@@ -231,6 +264,11 @@ function Data.Start(onReady)
             end
         until debugprofilestop() > stop
     end)
+end
+
+function Data.ZoneOfInstance(instance)
+    local area = instanceToArea and instanceToArea[instance]
+    if area then return canonicalZone(area) end
 end
 
 -- Zone, in der du gerade stehst (nil, wenn unbekannt)
