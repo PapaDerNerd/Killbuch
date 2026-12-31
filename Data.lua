@@ -49,6 +49,14 @@ local MIN_ENTRIES = 3000
 -- Sonst würde schon das Ansehen einer feindlichen Wache ein Gebiet verlängern.
 local EXTRA = "extra"
 
+-- Seltene Gegner der anderen Fraktion. Auch sie stehen in einem eigenen Abschnitt, sonst
+-- könnten Horde und Allianz dieselbe Zone nicht gleich gut komplett machen.
+local FOES = {
+    foeA = L.FOE_ALLIANCE, -- jagt die Horde
+    foeH = L.FOE_HORDE,    -- jagt die Allianz
+}
+local ownSide -- "A" oder "H", so steht es auch in QuestieDB
+
 local lib, dungeons, subZones, areaToMap, mapToArea, instanceToArea
 local dungeonAlias = {}
 local groups = {}   -- "Zone|Name" -> Eintrag
@@ -114,6 +122,7 @@ end
 
 local function zoneName(id)
     if EVENT_NAMES[id] then return EVENT_NAMES[id] end
+    if FOES[id] then return FOES[id] end
     if id == EXTRA then return L.EXTRA end
     if id == "unknown" then return L.UNKNOWN_ZONE end
     local name = C_Map.GetAreaInfo(id)
@@ -131,7 +140,7 @@ local function getZone(id)
     if not zone then
         zone = { id = id, name = zoneName(id), entries = {},
             dungeon = dungeons ~= nil and dungeons[id] ~= nil, event = EVENT_NAMES[id] ~= nil,
-            extra = id == EXTRA }
+            foe = FOES[id] ~= nil, extra = id == EXTRA }
         Data.zones[id] = zone
     end
     return zone
@@ -188,21 +197,36 @@ function Data.Counted() return Data.complete and Data.core or Data.entries end
 
 local function positive(n) return n and n > 0 and n or nil end
 
+-- Für Abschnitte, die keine Zone sind: merkt sich zusätzlich, wo der Gegner steht
+local function addSpecial(npc, id, lo, hi, section)
+    local entry = add(id, npc.Get(id, "name"), lo, hi, npc.Get(id, "rank"), section)
+    local zone = canonicalZone(npc.Get(id, "zoneID"))
+    if zone ~= 0 then entry.place = zoneName(zone) end
+end
+
 local function readNpc(npc, id)
     local get = npc.Get
     local lo, hi = positive(get(id, "minLevel")), positive(get(id, "maxLevel"))
     if eventOf[id] then
-        local entry = add(id, get(id, "name"), lo, hi, get(id, "rank"), eventOf[id])
-        local zone = canonicalZone(get(id, "zoneID"))
-        if zone ~= 0 then entry.place = zoneName(zone) end
+        addSpecial(npc, id, lo, hi, eventOf[id])
         return
     end
     local faction = get(id, "factionID")
     local friendly = get(id, "friendlyToFaction")
+    local rank = get(id, "rank")
+    if ownSide and (friendly == "A" or friendly == "H") and (rank == 2 or rank == 4) and get(id, "spawns") then
+        if friendly ~= ownSide then
+            addSpecial(npc, id, lo, hi, "foe" .. friendly)
+        elseif KillbuchDB.kills[id] and not KillbuchDB.learned[id] then
+            -- Ein Charakter der anderen Fraktion hat ihn erlegt: Namen für die Account-Ansicht merken
+            KillbuchDB.learned[id] = { name = get(id, "name"), lo = lo, hi = hi, rank = rank,
+                zone = get(id, "zoneID") }
+        end
+        return
+    end
     if not faction or faction == 0 then
         -- Gesinnung unbekannt. Neue seltene Forever-Gegner nehmen wir trotzdem auf,
         -- unter den übrigen sind zu viele Haustiere und Reittiere.
-        local rank = get(id, "rank")
         if id < FIRST_FOREVER_ID or friendly or not (rank == 2 or rank == 4)
             or (get(id, "npcFlags") or 0) ~= 0 then return end
     elseif friendly == "AH" then
@@ -213,10 +237,12 @@ local function readNpc(npc, id)
     local name = get(id, "name")
     if not name or name == "" or isJunk(npc.GetRaw(id, "name") or name) then return end
     if not get(id, "spawns") then return end
-    add(id, name, lo, hi, get(id, "rank"), get(id, "zoneID"))
+    add(id, name, lo, hi, rank, get(id, "zoneID"))
 end
 
 local function build()
+    local side = UnitFactionGroup("player")
+    ownSide = side == "Horde" and "H" or side == "Alliance" and "A" or nil
     if type(GetLibQuestieDB) == "function" then
         local err
         lib, err = GetLibQuestieDB(CONTRACT, ADDON)

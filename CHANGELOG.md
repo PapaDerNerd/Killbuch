@@ -1,5 +1,11 @@
 # Killbuch
 
+## 0.11.0
+- Neuer Abschnitt "Feindliche Fraktion": 17 seltene Gegner der Allianz für die Horde, 3 seltene Gegner der Horde für die Allianz
+- Dafür gibt es einen eigenen Titel. Für die normalen Zonen zählen diese Gegner nicht
+- Wer davon schon unter "Zusätzlich entdeckt" stand, zieht automatisch um, Kills bleiben erhalten
+- Neues Hilfekapitel dazu
+
 ## 0.10.2
 Mehr Verlässlichkeit, viele Hinweise stammen aus einer zweiten Prüfung des Codes:
 - Titel gibt es nur noch, wenn die Gegnerliste vollständig geladen ist. Ohne QuestieDB reichte bisher ein einziger Kill für "Hat wirklich alle erwischt"

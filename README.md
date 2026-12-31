@@ -13,6 +13,7 @@ Slaybook lists more than 3,700 enemies of WoW Forever, sorted by zone, dungeon a
 - **Collection by zone:** progress for every zone, dungeon and raid, for example Durotar 8/60
 - **First kill and count** for every enemy, sortable by name, level, date or count
 - **Search and filters:** missing, done, elite, rare, boss, event
+- **Enemy faction:** hunt the rare enemies of the other faction, with their own section and title
 - **Event enemies** such as the Abominable Greench or Omen have their own section, so every zone can be completed at any time
 - **Pet kills count:** hunter pets, warlock demons, mage elementals and other helpers
 - **A real book:** leather cover, parchment pages and a page that turns when you switch zones
@@ -78,6 +79,7 @@ Das Killbuch listet über 3.700 Gegner aus WoW Forever, sortiert nach Zonen, Dun
 - **Sammeln nach Zonen:** Fortschritt für jede Zone, jeden Dungeon und Raid, z. B. Durotar 8/60
 - **Erster Kill und Anzahl** für jeden Gegner, sortierbar nach Name, Stufe, Datum oder Anzahl
 - **Suche und Filter:** offen, erledigt, Elite, Selten, Boss, Event
+- **Feindliche Fraktion:** Jage die seltenen Gegner der anderen Fraktion, mit eigenem Abschnitt und Titel
 - **Event-Gegner** wie der monströse Griesgram oder Omen haben einen eigenen Abschnitt, so lässt sich jede Zone jederzeit komplett machen
 - **Begleiter-Kills zählen:** Jägertiere, Dämonen, Elementare und andere Helfer
 - **Ein echtes Buch:** Ledereinband, Pergamentseiten und eine Seite, die beim Wechsel der Zone umblättert

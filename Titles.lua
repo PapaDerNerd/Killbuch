@@ -91,6 +91,8 @@ local NAMES = {
     lunar = { "Beauftragter für Böller", "Firecracker Officer" },
     elemental = { "Wetterfrosch", "Weather Forecaster" },
     scourge = { "Geister-Putzkraft", "Ghost Cleaner" },
+    foeA = { "Löwenzahn-Pflücker", "Dandelion Picker" },
+    foeH = { "Benimmlehrer für Orcs", "Etiquette Coach for Orcs" },
     unknown = { "Ahnungslos, aber gründlich", "Clueless but Thorough" },
     all = { "Hat wirklich alle erwischt", "Actually Got Them All" },
 }

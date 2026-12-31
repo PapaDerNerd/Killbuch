@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 local Data, L = ns.Data, ns.L
 
-ns.VERSION = "0.10.2"
+ns.VERSION = "0.11.0"
 ns.RANKS = { L.RANK_ELITE, L.RANK_RARE_ELITE, L.RANK_BOSS, L.RANK_RARE }
 
 local CLASSIFICATION = { elite = 1, rareelite = 2, worldboss = 3, rare = 4 }

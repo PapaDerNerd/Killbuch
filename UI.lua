@@ -273,10 +273,10 @@ local function updateZoneRow(row, item)
 end
 
 local function buildZones()
-    local fields, dungeons, events, extras = {}, {}, {}, {}
+    local fields, dungeons, events, foes, extras = {}, {}, {}, {}, {}
     for id, zone in pairs(Data.zones) do
         local done, total = ns.Progress(zone.entries)
-        local target = zone.extra and extras or zone.event and events or zone.dungeon and dungeons or fields
+        local target = zone.extra and extras or zone.foe and foes or zone.event and events or zone.dungeon and dungeons or fields
         target[#target + 1] = { id = id, name = zone.name, done = done, total = total }
     end
     local function byName(a, b)
@@ -294,6 +294,8 @@ local function buildZones()
     for _, z in ipairs(dungeons) do items[#items + 1] = z end
     if #events > 0 then items[#items + 1] = { header = L.EVENTS } end
     for _, z in ipairs(events) do items[#items + 1] = z end
+    if #foes > 0 then items[#items + 1] = { header = L.FOES } end
+    for _, z in ipairs(foes) do items[#items + 1] = z end
     if #extras > 0 then items[#items + 1] = { header = L.EXTRAS } end
     for _, z in ipairs(extras) do items[#items + 1] = z end
     return items
